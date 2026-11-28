@@ -293,7 +293,7 @@ export const extractMemoriesFromTurn = async ({
       const events = streamMessage(
         apiKey,
         {
-          model: 'deepseek-flash',
+          model: 'gemini-3.6-flash',
           system,
           messages: [{ role: 'user', content: prompt }],
           thinking: { type: 'disabled' },

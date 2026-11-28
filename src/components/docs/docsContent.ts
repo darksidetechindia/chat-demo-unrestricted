@@ -27,7 +27,7 @@ const zh: DocsDoc = {
   title: '项目文档',
   subtitle: '专有名词、开关用途与使用说明',
   intro:
-    '这是一个基于 DeepSeek 接口的非官方聊天前端：把提示词编排、工具调用、本地虚拟机与记忆检索都放在浏览器里完成。[仓库](https://github.com/xiaohuangbo/chat-demo-unrestricted)、[在线演示](https://chat-unrestricted.fur0.com/)、[上游 chat-demo](https://github.com/deepseek-ai/chat-demo)。左侧目录可以直接跳到对应小节。',
+    '这是一个基于 Google Gemini API 的非官方聊天前端：提示词编排、工具调用、本地虚拟机与记忆检索都在浏览器里完成，云端请求使用 Gemini generateContent。[仓库](https://github.com/xiaohuangbo/chat-demo-unrestricted)、[在线演示](https://chat-unrestricted.fur0.com/)、[上游 chat-demo](https://github.com/deepseek-ai/chat-demo)。左侧目录可以直接跳到对应小节。',
   sections: [
     {
       id: 'overview',
@@ -35,7 +35,7 @@ const zh: DocsDoc = {
       blocks: [
         {
           type: 'p',
-          text: '应用本身是静态网页（安卓端是 WebView 壳），没有自建后端：对话、附件、记忆都存在浏览器本地，只有请求模型与文件上传会发到 DeepSeek。它把这些能力组合在一起：[Harness](#glossary) 式的提示词编排、越狱开关（见 [破甲](#jailbreak)）、联网搜索、长文本附件、网状记忆，以及三个跑在浏览器里的虚拟机（见 [虚拟机](#vms)）。',
+          text: '应用本身是静态网页（安卓端是 WebView 壳），没有自建后端：对话、附件、记忆都存在浏览器本地，只有 Gemini 模型请求与文件上传会发到 Google。它把这些能力组合在一起：[Harness](#glossary) 式的提示词编排、越狱开关（见 [破甲](#jailbreak)）、联网搜索、长文本附件、网状记忆，以及三个跑在浏览器里的虚拟机（见 [虚拟机](#vms)）。',
         },
         {
           type: 'ul',
@@ -80,7 +80,7 @@ const zh: DocsDoc = {
             ['虚拟机', 'NanoVM Slim / WebVM 的开关、工具链、网络、内存与配额'],
             ['Unkernel Linux', '发行版、数据盘、CPU、联网、声音、显示、Worker、Wisp、超时；内存交给虚拟机自己的设置'],
             ['统计', '用量概览、趋势、热力图、输入构成、按模型拆分、上下文管理'],
-            ['账户与用量', '账户余额、今日 / 近 30 天 token 与费用、语音与搜索附加用量'],
+            ['账户与用量', '今日 / 近 30 天 token、语音与搜索附加用量'],
             ['数据管理', 'API Key、导入、导出、恢复默认（联动所有 store）、删除全部对话'],
             ['关于', '仓库与演示地址、检查更新'],
             ['更新日志', '版本记录与上游鸣谢'],
@@ -141,7 +141,7 @@ const zh: DocsDoc = {
         {
           type: 'ul',
           items: [
-            '朗读会以请求形式计费，出现在账户用量的「语音」一栏。',
+            '朗读用量会记在账户用量的「语音」一栏；应用不估算 Gemini 账单。',
             '停止朗读在切换会话、发送新消息或点击停止时自动执行。',
             '语音识别是否可用取决于浏览器与系统输入法，安卓 WebView 上可能被系统限制。',
           ],
@@ -161,7 +161,7 @@ const zh: DocsDoc = {
           items: [
             '消息右键或悬浮按钮提供复制、编辑、重试、评分；编辑后的内容会用于后续轮次。',
             '会话可以重命名、置顶、删除；删除会话会一并清理只有它引用的本地附件。',
-            '长会话可以手动或自动压缩（见 [统计与计费](#stats)），压缩摘要会替代被压缩的历史。',
+            '长会话可以手动或自动压缩（见 [统计](#stats)），压缩摘要会替代被压缩的历史。',
           ],
         },
       ],
@@ -214,7 +214,7 @@ const zh: DocsDoc = {
           type: 'ul',
           items: [
             '深度思考 0–4 档：按档位下发 budget_tokens 与 reasoning_effort；服务端不认识时自动去掉强度重试。',
-            '智能搜索：给模型声明 deepseek_web_search / deepseek_read_url 工具，让它自己决定何时搜索。',
+            '智能搜索：启用 Gemini Google Search 工具，让模型按需搜索网页。',
             '自动越狱：本轮被拒绝时换下一套提示词组合自动重试（见 [破甲](#jailbreak)）。',
             '扰动：发送前改写命中的敏感词；不改变你看到的历史，只改变下发的文本。',
             '上下文圆环：显示当前会话占用、压缩阈值与服务端缓存命中情况。',
@@ -228,21 +228,16 @@ const zh: DocsDoc = {
       blocks: [
         {
           type: 'p',
-          text: '内置两个云端模型，另有本地模型（见 [本地模型](#local-models)）。模型决定能力边界，采样参数只影响输出风格。',
+          text: '内置 Gemini 3.6 Flash，另有可获取的 Gemini 云端模型与本地模型（见 [本地模型](#local-models)）。云端请求使用 Gemini generateContent。',
         },
         {
           type: 'table',
           head: ['模型', '特点', '限制'],
           rows: [
             [
-              'deepseek-flash（V4.1 Flash）',
-              '上下文 1M，支持图片输入、深度思考、服务端搜索与阅读链接',
-              '高并发场景费用低，复杂推理不如 Pro',
-            ],
-            [
-              'deepseek-v4-pro（V4 Pro）',
-              '上下文 1M，长链推理更强',
-              '不接受服务端联网工具与 latest_reminder 角色，标题由客户端生成',
+              'gemini-3.6-flash',
+              'Gemini generateContent、工具调用、Google Search 与 Files API 附件',
+              '回复由非流式 generateContent 完整返回；标题由客户端生成',
             ],
             ['本地模型', 'WebLLM / MLC-LLM，token 不计费', '仅聊天模式，能力与窗口取决于模型'],
           ],
@@ -327,12 +322,12 @@ const zh: DocsDoc = {
         { type: 'h3', text: '频率 / 存在 / 重复惩罚' },
         {
           type: 'p',
-          text: '自动调参会计算 frequency_penalty（按出现次数惩罚）、presence_penalty（出现过就惩罚，鼓励新话题）与 repetition_penalty（直接压低重复 token）。但 Anthropic 兼容接口不接受这些参数，最终请求只下发 temperature 与 top_p，所以它们只体现在调参策略的选择上。',
+          text: '自动调参会计算 frequency_penalty、presence_penalty 与 repetition_penalty，作为策略选择的参考；Gemini 请求只发送当前 API 支持的生成参数。',
         },
         { type: 'h3', text: '流式输出' },
         {
           type: 'p',
-          text: '开启后用 SSE 逐字渲染，首 token 更快、能随时中断；关闭时等完整回复再显示，适合网络不稳或不想看中间状态的场景。两种方式计费相同。',
+          text: 'Gemini generateContent 会返回完整响应；开启后应用逐块显示转换后的内容，关闭时等完整响应再显示。两种方式发送相同的模型请求。',
         },
         { type: 'h3', text: '参数组合速查' },
         {
@@ -359,27 +354,27 @@ const zh: DocsDoc = {
         { type: 'h3', text: '什么是 token' },
         {
           type: 'p',
-          text: '模型按 token 计费与限长，一个 token 大约是一个词或半个词。中文通常 1 个字约 1 token，英文约 4 个字符约 1 token；数字、代码和标点会被拆得更碎，所以「字符数 ÷ 4」只是粗估。应用里的分片阈值、成本预估都用这个粗略口径，真实用量以服务端返回的 usage 为准。',
+          text: '模型按 token 限长，一个 token 大约是一个词或半个词。中文通常 1 个字约 1 token，英文约 4 个字符约 1 token；数字、代码和标点会被拆得更碎，所以「字符数 ÷ 4」只是粗估。应用里的分片阈值使用这个粗略口径；用量以服务端返回的 usage 为准，应用不估算 Gemini 账单。',
         },
         { type: 'h3', text: '上下文窗口' },
         {
           type: 'p',
-          text: '当前模型上下文为 1,048,576 token（1M），包含 system、历史消息、附件解析结果与本次输出。超过会直接报错。另有一条服务端限制：请求带 DeepSeek 扩展字段时用户输入上限 32768 token，应用在输入过大时会自动去掉这些字段。',
+          text: '上下文窗口由所选 Gemini 模型决定，包含 system、历史消息、附件解析结果与本次输出。超过模型限制时请求会失败；具体上限请查看 Google 的模型说明。',
         },
         { type: 'h3', text: '前缀缓存（cache hit）' },
         {
           type: 'p',
-          text: '服务端会缓存重复的前缀（system、较长的历史），命中部分按更低价格计费：Flash 每百万 token 0.02 对 1，Pro 0.15 对 4.5（以设置页价格表为准）。保持 system 稳定、少改提示词与破甲开关，能让更多前缀命中缓存。',
+          text: 'Gemini 的缓存行为与价格由 Google 的模型和账单策略决定；应用展示服务端返回的 token 用量，但不估算费用。',
         },
         { type: 'h3', text: '自动压缩' },
         {
           type: 'p',
           text: '开启后，当上下文占用达到窗口的 80%（并留出输出预留与 64k 余量）时，把较早的历史替换成结构化摘要，摘要以 latest_reminder 或折进 system 的方式下发。压缩会丢细节，重要事实建议写进长期记忆或记忆库。默认关闭。',
         },
-        { type: 'h3', text: '费用估算' },
+        { type: 'h3', text: 'Google 账单' },
         {
           type: 'p',
-          text: '按官方价格区分高峰（工作日 9:00–12:00、14:00–18:00 北京时间）与空闲时段；搜索、文档解析、语音朗读单独计价。界面里的费用是估算，实际以账单为准。',
+          text: '应用只记录服务端报告的 token 与功能用量，不估算 Gemini 费用。模型、搜索及文件处理的实际费用请以 Google AI Studio 或 Google Cloud 账单为准。',
         },
       ],
     },
@@ -504,7 +499,7 @@ const zh: DocsDoc = {
         },
         {
           type: 'note',
-          text: '服务端对「带 DeepSeek 扩展字段」的请求会把用户输入限制在 32768 token。输入超过该值时，应用会自动关闭本轮的服务端工具、安全审核与标题请求，改走纯 Anthropic 兼容路径，让大附件能读到 1M 上下文；每轮第一次触发会弹提示。',
+          text: '聊天请求通过 Gemini generateContent 发送；应用会把内部消息、文件、函数工具和搜索选项转换成 Gemini 请求格式。',
         },
       ],
     },
@@ -690,18 +685,18 @@ const zh: DocsDoc = {
     },
     {
       id: 'stats',
-      title: '统计、计费与提醒',
+      title: '统计与提醒',
       blocks: [
         {
           type: 'p',
-          text: '每轮结束后应用会记录服务端上报的用量（输入、输出、缓存命中、搜索 / 文档解析页数），据此估算费用与速度。费用按官方价格区分高峰（工作日 9–12、14–18 北京时间）与空闲时段，只是估算，实际以账单为准。',
+          text: '每轮结束后应用会记录服务端上报的用量（输入、输出、缓存命中、搜索 / 文档解析页数）与速度。应用不估算 Gemini 账单。',
         },
         {
           type: 'ul',
           items: [
             '会话统计：回合、步骤、首 token、输出速度、缓存命中。',
             '用量台账：按天、按模型汇总，统计页的趋势图与热力图都读它。',
-            '每日提醒：token 或费用超过阈值时提示；本地模型不计入。',
+            '每日提醒：云端 token 用量超过阈值时提示；本地模型不计入。',
             '上下文管理：自动压缩在窗口 80% 时触发，摘要替换被压缩的历史。',
           ],
         },
@@ -735,7 +730,7 @@ const zh: DocsDoc = {
           items: [
             '对话、附件、记忆都存在浏览器本地数据库（IndexedDB）与 localStorage，没有自建后端。',
             'API Key 只存在本机；导出文件不包含 Key。',
-            '只有模型请求、文件上传与（开启时）联网搜索会经过网络发送到 DeepSeek。',
+            '只有模型请求、文件上传与（开启时）联网搜索会经过网络发送到 Google Gemini API。',
             '虚拟机联网走 Wisp 代理；guest 里的文件除非你主动导出，否则不会离开浏览器。',
             '项目没有接入任何统计 / 遥测服务。',
           ],
@@ -788,14 +783,14 @@ const zh: DocsDoc = {
           type: 'ul',
           items: [
             '服务端上下文上限 1,048,576 token；超过会直接报错。',
-            '带 DeepSeek 扩展字段的请求，用户输入被限制在 32768 token；应用对大输入会自动去掉这些字段。',
+            '应用会把聊天请求转换为 Gemini generateContent 格式。',
             '安卓 WebView 没有 WebGPU 与跨源隔离：本地 WebLLM、WebVM 在 APK 内不可用。',
             'Unkernel 需要 JSPI；旧版浏览器会显示启动错误。新版页面约 127 MB，80+ 应用首次运行要联网下载并安装软件包；DSH go 随包分发，无需下载。',
             'apt 与 guest 的纯 HTTP 走公共 Wisp 代理（页面固定 `routes=0`）：不上游镜像的 403、但明细与其带宽受限；依赖 unkernel 镜像的应用可能停在安装器。',
             '提示词注入工具开启强制 `tool_choice` 时，本轮不能联网搜索、也不生成服务端标题：接口把 `tool_choice` 与思考 / `safety_check` / 服务端工具 / 标题视为互斥。',
             '`latest_reminder` 必须恰好五段、字段内不能有逗号或换行，并且后面紧跟一条 `user`；应用已自动清洗字段与合并摘要，自定义位置里的逗号也会被折成空格。',
             '越狱类开关依赖服务端当前策略，可能随时失效；失败时先看报错原文。',
-            '大附件每轮都会重新计入输入 token，长会话的费用会明显上升。',
+            '大附件每轮都会重新计入输入 token，长会话的 token 用量会增加。',
           ],
         },
         {
@@ -814,7 +809,7 @@ const zh: DocsDoc = {
           rows: [
             [
               '发附件报「user input too long, N tokens exceeds max 32768 tokens」',
-              '请求带 DeepSeek 扩展字段时服务端把用户输入限制在 32768 token；本版本已在大输入轮次自动去掉这些字段并重试。若仍失败，检查是否超过 1M 上下文。',
+              '请求由应用转换为 Gemini generateContent 格式；具体上下文上限取决于所选 Gemini 模型。',
             ],
             [
               '手机 / APK 里 WebVM 打不开',
@@ -868,11 +863,11 @@ const zh: DocsDoc = {
               'Harness',
               '提示词与工具的编排层：system、latest_reminder、工具定义与往返都在这里组装',
             ],
-            ['DSH', 'DeepSeek Harness 的缩写；本项目的请求结构参考它'],
+            ['DSH', 'DeepSeek Harness 的缩写；本项目早期请求结构参考它'],
             ['PTC', '在网页 Agent 之上再加虚拟机、可批量并发调用工具的模式'],
             ['WebLLM', '在浏览器里用 WebGPU 直接跑模型权重'],
             ['MLC-LLM', '自建的 MLC 推理服务，通过 REST 调用'],
-            ['Files API', 'DeepSeek 的文件上传接口，附件以 file_id 被引用'],
+            ['Files API', 'Gemini 文件上传接口，附件以 file URI 被引用'],
             ['MCP', 'Model Context Protocol，实验台用它连接本地 easyjailbreak 后端'],
             ['Wisp', 'Unkernel 联网用的 WebSocket 代理协议'],
             ['9p', 'Unkernel 与聊天工作区之间的文件共享协议，挂载在 /mnt/workspace'],
@@ -905,7 +900,7 @@ const en: DocsDoc = {
   title: 'Documentation',
   subtitle: 'Terminology, switches and how things work',
   intro:
-    'An unofficial chat front end for the DeepSeek API: prompt orchestration, tool calls, local virtual machines and memory retrieval all run in your browser. [Repository](https://github.com/xiaohuangbo/chat-demo-unrestricted), [live demo](https://chat-unrestricted.fur0.com/), [upstream chat-demo](https://github.com/deepseek-ai/chat-demo). Use the table of contents to jump to a section.',
+    'An unofficial Google Gemini chat front end: prompt orchestration, tool calls, local virtual machines and memory retrieval run in your browser. Cloud requests use Gemini generateContent. [Repository](https://github.com/xiaohuangbo/chat-demo-unrestricted), [live demo](https://chat-unrestricted.fur0.com/), [upstream chat-demo](https://github.com/deepseek-ai/chat-demo). Use the table of contents to jump to a section.',
   sections: [
     {
       id: 'overview',
@@ -913,7 +908,7 @@ const en: DocsDoc = {
       blocks: [
         {
           type: 'p',
-          text: 'The app is a static web page (the Android build is a WebView shell) with no backend of its own: chats, attachments and memories live in your browser, and only model requests and file uploads go to DeepSeek. It combines [Harness](#glossary)-style prompt orchestration, jailbreak switches (see [Jailbreak](#jailbreak)), web search, long-text attachments, graph memory and three in-browser virtual machines (see [Virtual machines](#vms)).',
+          text: 'The app is a static web page (the Android build is a WebView shell) with no backend of its own: chats, attachments and memories live in your browser, while Gemini handles cloud model requests and file uploads. It combines [Harness](#glossary)-style prompt orchestration, jailbreak switches (see [Jailbreak](#jailbreak)), web search, long-text attachments, graph memory and three in-browser virtual machines (see [Virtual machines](#vms)).',
         },
         {
           type: 'ul',
@@ -1125,7 +1120,7 @@ const en: DocsDoc = {
           type: 'ul',
           items: [
             'Thinking depth 0–4 sends budget_tokens and reasoning_effort; if the server rejects them the request retries without the strength hint.',
-            'Smart search declares deepseek_web_search / deepseek_read_url so the model can decide when to search.',
+            'Smart search enables Gemini Google Search so the model can decide when to search.',
             'Auto jailbreak retries with the next prompt combo when a reply is refused (see [Jailbreak](#jailbreak)).',
             'Perturbation rewrites trigger words before sending; it changes what is sent, not what you see in history.',
             'The context ring shows usage, the compression threshold and server cache hits.',
@@ -1139,21 +1134,16 @@ const en: DocsDoc = {
       blocks: [
         {
           type: 'p',
-          text: 'Two cloud models plus local ones (see [Local models](#local-models)). The model sets the capability boundary; sampling parameters only shape the output.',
+          text: 'Gemini 3.6 Flash is built in, with additional available Gemini cloud models and local ones (see [Local models](#local-models)). Cloud requests use Gemini generateContent.',
         },
         {
           type: 'table',
           head: ['Model', 'Strengths', 'Limits'],
           rows: [
             [
-              'deepseek-flash (V4.1 Flash)',
-              '1M context, image input, thinking, server search and read-url tools',
-              'Cheaper at high concurrency, weaker on hard reasoning than Pro',
-            ],
-            [
-              'deepseek-v4-pro (V4 Pro)',
-              '1M context, stronger long-chain reasoning',
-              'No server web tools and no latest_reminder role; titles are generated client-side',
+              'gemini-3.6-flash',
+              'Gemini generateContent, function calling, Google Search and Files API attachments',
+              'The complete response is returned by non-streaming generateContent; titles are generated client-side',
             ],
             [
               'Local models',
@@ -1254,12 +1244,12 @@ const en: DocsDoc = {
         { type: 'h3', text: 'Frequency, presence and repetition penalties' },
         {
           type: 'p',
-          text: 'AutoTune computes frequency_penalty (penalise tokens by how often they appeared), presence_penalty (penalise any token that appeared, encouraging new topics) and repetition_penalty (directly suppress repeated tokens). The Anthropic-compatible endpoint does not accept them, so the final request only sends temperature and top_p; they only influence which AutoTune strategy is chosen.',
+          text: 'AutoTune computes frequency_penalty, presence_penalty and repetition_penalty as strategy inputs; Gemini requests include only generation parameters supported by the API.',
         },
         { type: 'h3', text: 'Streaming' },
         {
           type: 'p',
-          text: 'With streaming on, the reply renders token by token over SSE: the first token appears sooner and you can stop midway. With it off, the whole reply appears at once, which suits unstable networks or when you do not want intermediate states. Billing is identical.',
+          text: 'Gemini generateContent returns a complete response; with display streaming on, the app renders converted content in chunks, and with it off, it waits until the response is complete. Both modes send the same model request.',
         },
         { type: 'h3', text: 'Preset cheat sheet' },
         {
@@ -1286,27 +1276,27 @@ const en: DocsDoc = {
         { type: 'h3', text: 'What a token is' },
         {
           type: 'p',
-          text: 'Models bill and limit by tokens, roughly a word or part of a word. Chinese is about one token per character, English about one token per four characters; digits, code and punctuation split more finely, so “characters ÷ 4” is only an estimate. Splitting thresholds and cost previews use this rough rule; real usage comes from the server usage block.',
+          text: 'Models limit requests by tokens, roughly a word or part of a word. Chinese is about one token per character, English about one token per four characters; digits, code and punctuation split more finely, so “characters ÷ 4” is only an estimate. Splitting thresholds use this rough rule; usage comes from the server usage block. The app does not estimate Gemini billing.',
         },
         { type: 'h3', text: 'Context window' },
         {
           type: 'p',
-          text: 'The current context window is 1,048,576 tokens (1M), covering system, history, parsed attachments and the current output. Exceeding it fails the request. There is also a server limit: requests carrying DeepSeek extension fields cap user input at 32768 tokens, and the app drops those fields when input is large.',
+          text: 'The context window depends on the selected Gemini model and covers system instructions, history, parsed attachments and output. Requests exceeding the model limit fail; see Google’s model documentation for the current limit.',
         },
         { type: 'h3', text: 'Prefix cache (cache hit)' },
         {
           type: 'p',
-          text: 'The server caches repeated prefixes (system and long history) and bills cache hits cheaper: 0.02 vs 1 per million tokens for Flash, 0.15 vs 4.5 for Pro (see the price sheet in Settings). Keeping system stable and changing prompts or jailbreak switches less often improves the hit rate.',
+          text: 'Gemini caching behavior and pricing depend on Google’s model and billing policies. The app displays token usage reported by the server but does not estimate costs.',
         },
         { type: 'h3', text: 'Auto compression' },
         {
           type: 'p',
           text: 'When enabled, once context usage reaches 80% of the window (leaving output reserve and 64k headroom) older history is replaced by a structured summary, sent as latest_reminder or folded into system. Compression loses detail, so put important facts into long-term memory or the graph. Off by default.',
         },
-        { type: 'h3', text: 'Cost estimates' },
+        { type: 'h3', text: 'Google billing' },
         {
           type: 'p',
-          text: 'Prices follow the official peak (weekdays 9:00–12:00 and 14:00–18:00 Beijing time) and off-peak rates; search, document parsing and read-aloud are billed separately. The number in the UI is an estimate, the invoice is authoritative.',
+          text: 'The app records token and feature usage reported by the server but does not estimate Gemini charges. Check Google AI Studio or Google Cloud billing for actual costs.',
         },
       ],
     },
@@ -1461,7 +1451,7 @@ const en: DocsDoc = {
         },
         {
           type: 'note',
-          text: 'Requests carrying DeepSeek extension fields cap user input at 32768 tokens. When input exceeds that, the app drops server tools, the safety check and the title request for that turn and uses the plain Anthropic-compatible path, so large attachments can use the 1M context. The first time it happens a toast explains it.',
+          text: 'Chat requests use Gemini generateContent; the app converts internal messages, files, function tools and search options to Gemini request format.',
         },
       ],
     },
@@ -1661,18 +1651,18 @@ const en: DocsDoc = {
     },
     {
       id: 'stats',
-      title: 'Stats, billing and reminders',
+      title: 'Stats and reminders',
       blocks: [
         {
           type: 'p',
-          text: 'After each turn the app records server-reported usage (input, output, cache hits, search and parsed pages) and estimates cost and speed. Prices follow the official peak (weekdays 9–12 and 14–18 Beijing time) and off-peak rates; estimates are not the invoice.',
+          text: 'After each turn the app records server-reported usage (input, output, cache hits, search and parsed pages), along with speed. Gemini billing is not estimated in the app.',
         },
         {
           type: 'ul',
           items: [
             'Session stats: rounds, steps, first token, output speed, cache hits.',
             'Usage ledger: per day and per model; the charts and heatmap read from it.',
-            'Daily limits: warn when tokens or cost exceed your threshold; local models are excluded.',
+            'Daily limits: warn when token usage exceeds your threshold; local models are excluded.',
             'Context management: auto-compression triggers at 80% of the window and replaces compressed history with a summary.',
           ],
         },
@@ -1706,7 +1696,7 @@ const en: DocsDoc = {
           items: [
             'Chats, attachments and memories live in IndexedDB and localStorage; there is no backend.',
             'The API key stays on this device and is not part of exports.',
-            'Only model requests, file uploads and (if enabled) web search leave the browser, all to DeepSeek.',
+            'Only model requests, file uploads and (if enabled) web search leave the browser, all to Google Gemini API.',
             'VM networking goes through Wisp proxies; guest files stay in the browser unless you export them.',
             'No analytics or telemetry is bundled.',
           ],
@@ -1762,14 +1752,14 @@ const en: DocsDoc = {
           type: 'ul',
           items: [
             'Server context is 1,048,576 tokens; longer requests fail.',
-            'Requests with DeepSeek extension fields cap user input at 32768 tokens; the app drops those fields for large inputs.',
+            'Chat requests are converted to Gemini generateContent format.',
             'Android WebView has no WebGPU and no cross-origin isolation, so in-browser WebLLM and WebVM do not work in the APK.',
             'Unkernel needs JSPI; older browsers show a boot error. The new page is about 127 MB and its 80+ apps download files and install packages on first run; DSH go ships with the page and needs no download.',
             'apt and the guest’s plain HTTP go through the public Wisp proxies (the page always passes `routes=0`): no more upstream 403, but they use the proxy’s bandwidth, and apps that need the unkernel mirror may stop at the installer.',
             'Forced `tool_choice` in the prompt-injection tool means no web search and no server-generated title that round: the API treats `tool_choice` as incompatible with thinking, `safety_check`, server tools and `title`.',
             '`latest_reminder` must be exactly five parts, with no comma or newline inside a field, and is followed immediately by a `user` message; the app sanitises the fields and merges summaries, and folds commas in a custom location to spaces.',
             'Jailbreak switches depend on current server policy and may stop working at any time; read the raw error first.',
-            'Large attachments are re-counted every turn, so long chats get noticeably more expensive.',
+            'Large attachments are counted as input tokens on every turn, increasing token usage in long chats.',
           ],
         },
         {
@@ -1788,7 +1778,7 @@ const en: DocsDoc = {
           rows: [
             [
               'Sending an attachment fails with "user input too long, N tokens exceeds max 32768 tokens"',
-              'Requests carrying DeepSeek extension fields cap user input at 32768 tokens; this build drops those fields and retries for large inputs. If it still fails, check the 1M context limit.',
+              'Requests are converted to Gemini generateContent format; the context limit depends on the selected Gemini model.',
             ],
             [
               'WebVM does not start on mobile / in the APK',
@@ -1842,11 +1832,11 @@ const en: DocsDoc = {
               'Harness',
               'The prompt and tool orchestration layer: system, latest_reminder, tool definitions and tool round trips',
             ],
-            ['DSH', 'Short for DeepSeek Harness; this project follows its request shape'],
+            ['DSH', 'Short for DeepSeek Harness; this project followed its request shape in earlier versions'],
             ['PTC', 'A mode on top of Web Agent that adds VMs and batched tool calls'],
             ['WebLLM', 'Runs model weights in the browser on WebGPU'],
             ['MLC-LLM', 'A self-hosted MLC inference server called over REST'],
-            ['Files API', 'DeepSeek file upload API; attachments are referenced by file_id'],
+            ['Files API', 'Gemini file upload API; attachments are referenced by file URI'],
             [
               'MCP',
               'Model Context Protocol; the lab uses it to reach a local easyjailbreak backend',

@@ -7,7 +7,7 @@ import { MODEL_BASES, type LocalModelBase, type LocalModelFamily } from './catal
  * 选中值直接写进现有的 `settings.model`，用前缀区分来源：
  * - `webllm/<model_id>`：浏览器内 WebLLM，权重下载到 Cache Storage / IndexedDB
  * - `mlc/<model_id>`：远端 MLC-LLM REST 服务（/v1/chat/completions）
- * 其余值（deepseek-flash 等）仍走 DeepSeek 云端接口。
+ * 其余值（Gemini 模型等）仍走云端 generateContent API。
  */
 
 /** 浏览器本地模型的前缀 */

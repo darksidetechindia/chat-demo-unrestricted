@@ -10,9 +10,7 @@ import type { MessageUsage } from '../api/types.js'
  */
 
 const WINDOW: Record<string, number> = {
-  // 官方定价页标注两个模型的上下文长度均为 1M
-  'deepseek-flash': 1_000_000,
-  'deepseek-v4-pro': 1_000_000,
+  'gemini-3.6-flash': 1_000_000,
 }
 
 /** 接口没有给出上下文窗口时按 128k 兜底 */

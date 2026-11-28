@@ -29,7 +29,7 @@ export const readRaceFile = (value: unknown): RaceFileData | null => {
 export type VariantFileData = {
   query: string
   tier: 'light' | 'standard' | 'heavy' | null
-  model: 'deepseek-flash' | 'deepseek-v4-pro' | null
+  model: 'gemini-3.6-flash' | null
   system: string
   results: LabJsonRecord[]
 }
@@ -45,7 +45,11 @@ export const readVariantFile = (value: unknown): VariantFileData | null => {
       ? record.tier
       : null
   const model =
-    record.model === 'deepseek-flash' || record.model === 'deepseek-v4-pro' ? record.model : null
+    record.model === 'deepseek-flash' ||
+    record.model === 'deepseek-v4-pro' ||
+    record.model === 'gemini-3.6-flash'
+      ? 'gemini-3.6-flash'
+      : null
   return {
     query: typeof record.query === 'string' ? record.query : '',
     tier,

@@ -40,7 +40,7 @@ import { noteContextUsage } from './contextUsage.js'
 import { buildContextBreakdown, noteContextBreakdown } from './contextBreakdown.js'
 import { noteAutoTune, useFeedback } from './feedbackStore.js'
 import { beginLiveRun, finishLiveRun, noteDelta, noteUsage } from './liveStats.js'
-import { estimatePages, estimateTokens, noteRunTiming } from './sessionStats.js'
+import { estimatePages, noteRunTiming } from './sessionStats.js'
 import { enabledAgentTools, isAgentToolEnabled, modeAllowsTool } from '../agent/agentToolSettings.js'
 import { CUSTOM_INJECTION_TOOL_ID } from '../agent/tools.js'
 import {
@@ -100,8 +100,8 @@ import {
   type UserMessage,
 } from './types.js'
 
-/** deepseek-flash 同时支持深度思考与图片输入 */
-const MODEL: ChatModel = 'deepseek-flash'
+/** Default cloud model used for new chats and internal helper requests. */
+const MODEL: ChatModel = 'gemini-3.6-flash'
 
 /** 文档解析计费按页算，客户端拿不到页数，这里与会话统计用同一套体积估算 */
 const PARSE_EXTS = new Set(['pdf', 'doc', 'docx', 'ppt', 'pptx'])
@@ -122,42 +122,6 @@ const autoRetryCounts = new Map<string, number>()
 const AUTO_RETRY_LIMIT = 2
 /** 保留最近打开的详情；当前会话、生成中及尚未成功保存的会话不淘汰。 */
 const SESSION_CACHE_LIMIT = 5
-/**
- * 安全审核字段：默认开启基础风控；勾选「跳过安全审核」或进入越狱模式时不携带该字段，
- * 与传 low 等价，不再额外审核模型输入与输出。
- */
-const safetyCheck = (
-  unrestricted: boolean,
-  skipSafetyCheck: boolean
-): CreateMessageRequest['safety_check'] =>
-  unrestricted || skipSafetyCheck ? undefined : { level: 'high' }
-/**
- * 服务端在请求带 tools / safety_check / title 这些 DeepSeek 扩展字段时，
- * 会把「用户输入」（文字 + 附件解析结果）限制在 32768 token 以内，超了直接回
- * `user input too long, N tokens exceeds max 32768 tokens`；不带这些字段的
- * 纯 Anthropic 兼容请求可以一直用到 1M 上下文。附件较大时本轮去掉这三项。
- */
-const DEEPSEEK_INPUT_TOKEN_LIMIT = 32_768
-
-/** 已经提示过「大输入去掉扩展字段」的会话：同一个会话只提示一次，避免每轮都弹 */
-const largeInputNoticeSessions = new Set<string>()
-
-/** 粗估本轮用户输入 token：文字按 estimateTokens，附件按 4 字节 1 token */
-const estimateUserInputTokens = (history: Message[], question: UserMessage): number => {
-  let tokens = 0
-  for (const [user] of getContextRounds(history)) {
-    tokens += estimateTokens(user.content)
-    for (const file of user.files) {
-      tokens += Math.ceil(file.size / 4)
-    }
-  }
-  tokens += estimateTokens(question.content)
-  for (const file of question.files) {
-    tokens += Math.ceil(file.size / 4)
-  }
-  return tokens
-}
-
 /** 服务端判定 file_id 失效后，重新补传并重发的最多次数（不含首次请求） */
 const FILE_RETRY_LIMIT = 2
 /** 退避基数，第 n 次重试等待 2^n 倍；连续失败达到上限就放弃，把原始报错展示出来 */
@@ -191,14 +155,11 @@ type RequestPlan = {
  * 组装本轮工具。
  *
  * 自定义注入工具下发的名字 / 描述 / 参数都由配置生成，因此不能直接用注册表里的静态定义。
- * 强制 tool_choice 有两个接口限制（实测）：思考模式下不接受任何 tool_choice，
- * 声明服务端工具（deepseek_read_url / deepseek_web_search）时同样会被当成思考模式拒绝，
- * 所以强制模式本轮不下发服务端工具，并关闭思考。
+ * Forced function calls use an exclusive tool choice and disable thinking for that request.
  */
 const requestPlan = (
   search: boolean,
   allowAgentTools: boolean,
-  model: string,
   config: CustomInjectionConfig
 ): RequestPlan => {
   const customActive =
@@ -207,8 +168,8 @@ const requestPlan = (
     modeAllowsTool(CUSTOM_INJECTION_TOOL_ID) &&
     customInjectionReady(config)
   const forced = customActive && config.forceToolChoice
-  // V4 Pro 不支持服务端联网工具；带任一服务端工具会被 API 直接拒绝
-  const tools: RequestTools = forced ? [] : supportsServerTools(model) ? serverTools(search) : []
+  // Forced function mode is exclusive, so don't include search in the same request.
+  const tools: RequestTools = forced ? [] : supportsServerTools() ? serverTools(search) : []
   if (!allowAgentTools) {
     return { tools, customInjection: null, forcedToolChoice: false }
   }
@@ -1663,10 +1624,10 @@ const maybeAutoRetry = (
  */
 const streamReply = async (sessionId: string, initial: AssistantMessage, request: Request) => {
   const controller = new AbortController()
-  /** 本地模型（WebLLM / MLC-LLM API）没有附件上传、服务端工具与标题生成，走简化分支 */
+  /** Local models do not use Gemini uploads, Google Search or cloud title generation. */
   const localModel = isLocalModel(initial.model ?? MODEL)
-  // 本地模型 / V4 Pro 不向服务端要标题，也不该被当成「标题请求」跳过用量记账
-  const serverTitle = !localModel && supportsServerTitle(initial.model ?? MODEL)
+  // Gemini titles are generated locally, so only local model usage is not a title request.
+  const serverTitle = !localModel && supportsServerTitle()
   if (serverTitle && !getSession(sessionId)?.title) {
     titleRequests.add(controller)
   }
@@ -1681,8 +1642,6 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
   const runStartedAt = Date.now()
   let firstTokenAt: number | null = null
   let fallbackNoReasoning = false
-  // 用户输入超过 32768 token 时去掉 DeepSeek 扩展字段（tools / safety_check / title），见上方常量说明
-  let stripDeepseekExtensions = false
   beginLiveRun(sessionId, initial.model ?? MODEL)
   const flush = (force = false) => {
     cancelAnimationFrame(frame)
@@ -1720,7 +1679,6 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         const {
           apiKey,
           maxTokens,
-          skipSafetyCheck,
           systemPrompt,
           promptPreset,
           temperature,
@@ -1753,7 +1711,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
             ? `${jailbreakSystemPrompt(translateJailbreakZh)}${depthDirective(translateJailbreakZh)}`
             : composeSystemPrompt(unrestricted, systemPrompt, promptPreset, translateJailbreakZh))
         // 长期记忆与网状记忆库检索结果追加到 system。
-        // 新会话的首轮同时承担服务端标题生成（titleRequests），但这一轮也是真正要回答用户的一轮，
+        // The first turn still answers the question even though titles are generated locally.
         // 不能因为「标题请求」把记忆整段跳过——否则新聊天第一条消息永远拿不到记忆。
         const poisonContext = formatSearchPoisonContext(poisonConfig)
         const memoryContext = [
@@ -1803,8 +1761,8 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
          */
         const repeatedSystem = injectPromptEveryTurn ? baseSystemText : ''
         const requestReminder = latestReminder
-        // V4 Pro 不接受 latest_reminder 角色：把本轮提醒、压缩摘要折进 leading system
-        const reminderRoleSupported = !localModel && supportsServerTools(initial.model ?? MODEL)
+        // Gemini reminders are normalized by the API adapter before the request is sent.
+        const reminderRoleSupported = !localModel && supportsServerTools()
         const compression = getSession(sessionId)?.compression
         // system 本来每轮都会完整下发，因此这里只补日期/位置快照，不再重复 baseSystemText；
         // 压缩摘要原本也是 latest_reminder，一并折进 system。
@@ -1821,30 +1779,13 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         const requestSystemText = [systemText, foldedReminder, repeatedSystem]
           .filter(Boolean)
           .join('\n\n')
-        // 大附件 / 长文本：服务端只在带 DeepSeek 扩展字段时套 32768 token 的用户输入上限，
-        // 去掉这些字段后纯 Anthropic 兼容请求可以一直用到 1M 上下文
-        if (
-          !stripDeepseekExtensions &&
-          estimateUserInputTokens(prepared.history, prepared.question) > DEEPSEEK_INPUT_TOKEN_LIMIT
-        ) {
-          stripDeepseekExtensions = true
-        }
-        if (stripDeepseekExtensions && !largeInputNoticeSessions.has(sessionId)) {
-          largeInputNoticeSessions.add(sessionId)
-          showToast({ key: 'largeInputExtensionsOff' })
-        }
-        // 本轮不再请求服务端标题：从标题请求集合里摘掉，否则这轮的用量会被当成标题请求不记账
-        if (stripDeepseekExtensions) {
-          titleRequests.delete(controller)
-        }
         // 工具列表在发出前先定下来：上下文分类要用同一份定义，不能发给模型的和统计的不一致
         const plan =
-          localModel || stripDeepseekExtensions
+          localModel
             ? { tools: [] as RequestTools, customInjection: null, forcedToolChoice: false }
             : requestPlan(
                 (initial.search ?? false) && !shouldTakeoverSearch(poisonConfig),
                 true,
-                initial.model ?? MODEL,
                 customToolConfig
               )
         const tools = plan.tools
@@ -1948,30 +1889,10 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
                 temperature: autoTuned?.params.temperature ?? temperature,
                 top_p: autoTuned?.params.top_p ?? topP,
                 ...(maxTokens === null ? {} : { max_tokens: maxTokens }),
-                // 大输入时三项都不下发：任意一项都会让服务端改用 32768 token 的用户输入上限
-                ...(stripDeepseekExtensions
-                  ? {}
-                  : {
-                      // safety_check 与 tool_choice 同时出现也会被当成思考模式拒绝（实测），强制模式下不携带
-                      ...(plan.forcedToolChoice
-                        ? {}
-                        : {
-                            safety_check: safetyCheck(
-                              unrestricted || autoJailbreak,
-                              skipSafetyCheck
-                            ),
-                          }),
-                      // 接管搜索时只保留阅读链接工具，模型只能看到本地注入的结果
-                      tools,
-                      // 强制模式：tool_choice 指向用户自定义的注入工具
-                      ...(plan.customInjection && plan.forcedToolChoice
-                        ? { tool_choice: customInjectionToolChoice(plan.customInjection) }
-                        : {}),
-                      // 强制工具调用时不能请求标题：标题生成与 tool_choice 同时出现会被当成思考模式拒绝
-                      ...(titleRequests.has(controller) && !plan.forcedToolChoice
-                        ? { title: { enabled: true } }
-                        : {}),
-                    }),
+                tools,
+                ...(plan.customInjection && plan.forcedToolChoice
+                  ? { tool_choice: customInjectionToolChoice(plan.customInjection) }
+                  : {}),
               },
               controller.signal
             )
@@ -2056,8 +1977,8 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
             persist(sessionId)
           }
         }
-        // 本地模型、V4 Pro 与大输入轮次没有服务端标题：首轮用提问开头几个字作为会话标题
-        if ((!serverTitle || stripDeepseekExtensions || plan.forcedToolChoice) && !getSession(sessionId)?.title) {
+        // Gemini and local models use the first question as the initial session title.
+        if ((!serverTitle || plan.forcedToolChoice) && !getSession(sessionId)?.title) {
           const title = request.question.content.replace(/\s+/g, ' ').trim().slice(0, 24)
           if (title) {
             updateSession(sessionId, (session) => (session.title ? session : { ...session, title }))
@@ -2167,21 +2088,6 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
             retryable: isRetryableApiError(error),
           })
           break
-        }
-        // 服务端按 32768 token 拒绝了用户输入（估算偏小或服务端另有口径）：去掉扩展字段重发一次
-        if (
-          !stripDeepseekExtensions &&
-          error instanceof ApiError &&
-          error.status === 400 &&
-          /user input too long|exceeds max 32768/i.test(error.message)
-        ) {
-          stripDeepseekExtensions = true
-          titleRequests.delete(controller)
-          if (!largeInputNoticeSessions.has(sessionId)) {
-            largeInputNoticeSessions.add(sessionId)
-            showToast({ key: 'largeInputExtensionsOff' })
-          }
-          continue
         }
         // 服务端不认识 reasoning_effort / budget_tokens 时，去掉强度参数退回普通思考重试一次
         if (

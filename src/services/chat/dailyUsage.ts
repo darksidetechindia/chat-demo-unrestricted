@@ -1,12 +1,11 @@
 import { create } from 'zustand'
 import type { MessageUsage } from '../api/types.js'
 import { isLocalModel } from '../local/catalog.js'
-import { usageCost } from './sessionStats.js'
 import { useSettings } from '../settings.js'
 import { showToast } from '../../components/base/toastState.js'
 
 /**
- * 每日 Token / 费用统计与提醒。
+ * 每日 Token 用量统计与提醒。
  * 数据按本地日期归档，跨天自动归零；达到上限当天只提醒一次。
  */
 
@@ -20,9 +19,7 @@ export type DailyUsage = {
   totalTokens: number
   /** 其中会计费的 token：本地模型（WebLLM / MLC-LLM）不计入，额度提醒只看这个值 */
   billedTokens: number
-  cost: number
   alertedTokenDate: string | null
-  alertedCostDate: string | null
 }
 
 type DailyUsageState = DailyUsage
@@ -40,9 +37,7 @@ const empty = (date = todayKey()): DailyUsage => ({
   outputTokens: 0,
   totalTokens: 0,
   billedTokens: 0,
-  cost: 0,
   alertedTokenDate: null,
-  alertedCostDate: null,
 })
 
 const read = (): DailyUsage => {
@@ -68,10 +63,8 @@ const read = (): DailyUsage => {
         parsed.billedTokens === undefined
           ? number(parsed.totalTokens)
           : number(parsed.billedTokens),
-      cost: number(parsed.cost),
       alertedTokenDate:
         typeof parsed.alertedTokenDate === 'string' ? parsed.alertedTokenDate : null,
-      alertedCostDate: typeof parsed.alertedCostDate === 'string' ? parsed.alertedCostDate : null,
     }
   } catch {
     return empty(today)
@@ -100,9 +93,8 @@ export const syncDailyUsageDate = () => {
 
 /**
  * 记录一次请求的用量：token 总量按 input + cache_read + cache_creation + output，
- * 费用按该条回复的模型与当前时段计算。
  */
-export const noteDailyUsage = (model: string, usage: MessageUsage, at = new Date()) => {
+export const noteDailyUsage = (model: string, usage: MessageUsage) => {
   const today = todayKey()
   const prev = useDailyUsage.getState()
   const base = prev.date === today ? prev : empty(today)
@@ -114,19 +106,16 @@ export const noteDailyUsage = (model: string, usage: MessageUsage, at = new Date
   if (input + output <= 0) {
     return
   }
-  const cost = usageCost(model, usage, at)
   // 本地模型的 token 不产生费用，也不占用「每日 token 额度」
   const billed = isLocalModel(model) ? 0 : input + output
-  const { dailyLimitEnabled, dailyTokenLimit, dailyCostLimit } = useSettings.getState()
+  const { dailyLimitEnabled, dailyTokenLimit } = useSettings.getState()
   const next: DailyUsage = {
     date: today,
     inputTokens: base.inputTokens + input,
     outputTokens: base.outputTokens + output,
     totalTokens: base.totalTokens + input + output,
     billedTokens: base.billedTokens + billed,
-    cost: base.cost + cost,
     alertedTokenDate: base.alertedTokenDate,
-    alertedCostDate: base.alertedCostDate,
   }
   if (dailyLimitEnabled && dailyTokenLimit > 0 && next.billedTokens >= dailyTokenLimit) {
     if (next.alertedTokenDate !== today) {
@@ -136,18 +125,6 @@ export const noteDailyUsage = (model: string, usage: MessageUsage, at = new Date
         params: {
           used: next.billedTokens.toLocaleString(),
           limit: dailyTokenLimit.toLocaleString(),
-        },
-      })
-    }
-  }
-  if (dailyLimitEnabled && dailyCostLimit > 0 && next.cost >= dailyCostLimit) {
-    if (next.alertedCostDate !== today) {
-      next.alertedCostDate = today
-      showToast({
-        key: 'dailyCostLimitToast',
-        params: {
-          used: `¥${next.cost.toFixed(4)}`,
-          limit: `¥${dailyCostLimit.toFixed(2)}`,
         },
       })
     }

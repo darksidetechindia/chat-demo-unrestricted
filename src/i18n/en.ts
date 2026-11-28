@@ -15,7 +15,7 @@ export const en = {
   modelFetchFailed: 'Could not fetch cloud models; using built-ins',
   modelRemoteOk: 'Fetched {count} cloud models',
   modelBuiltinFallback: 'Using built-in models',
-  modelPriceUnknown: 'Price not listed; estimated at Flash rates',
+  modelPriceUnknown: 'Gemini billing is not estimated',
   modelPriceNote: 'Per 1M tokens: hit / input / output, off-peak; peak ×2',
   modelPriceUnitShort: 'per 1M',
   modelBuiltin: 'Built-in',
@@ -29,7 +29,7 @@ export const en = {
     'Chats or attachments have not been saved locally. Retry before closing this page.',
   sessionDeleteFailed: 'Unable to delete this chat. Please try again.',
   settings: 'Settings',
-  appName: 'deepseek unrestricted',
+  appName: 'Gemini Unrestricted',
   deleteSessionModalContentTitle: 'Delete chat?',
   deleteSessionWithFilesDescription:
     'This chat and its uploaded files will be permanently deleted and cannot be recovered. Delete this chat?',
@@ -76,7 +76,7 @@ export const en = {
   regenerate: 'Regenerate',
   continueGenerating: 'Continue',
   changeApiKey: 'Change API Key',
-  topUp: 'Top up',
+  topUp: 'Get Gemini API key',
   messageSearchSummary: '1 web page',
   messageSearchSummaries: '{count} web pages',
   messageVersions: 'Message versions',
@@ -153,7 +153,7 @@ export const en = {
   settingDialogAsideCotOptionLabel: 'Chain of thought',
   settingDialogAsideAboutOptionLabel: 'About',
   settingDialogAsideChangelogOptionLabel: 'Changelog',
-  aboutProjectName: 'deepseek unrestricted',
+  aboutProjectName: 'Gemini Unrestricted',
   aboutDescription:
     'A static DeepSeek chat front end with unrestricted mode, custom system prompts, editable replies, and a EasyJailbreak lab powered by a local MCP backend.',
   aboutRepositoryLabel: 'GitHub repository',
@@ -521,21 +521,19 @@ export const en = {
   contextCategory_toolCalls: 'Tool calls',
   contextCategory_toolResults: 'Tool results',
   contextCategory_files: 'Attachments',
-  billingSearchFreeLabel: 'Server search and fetch are free',
-  billingSearchFreeDesc:
-    'Since 2026-11-18 12:00 Beijing time, server-side search and page fetch triggered by model calls are no longer billed — only tokens are. Turn this off to estimate at the old rate (CNY 5 / 1000 calls).',
-  billingSearchFreeValue: 'Free (since 2026-11-18)',
-  billingSearchFreeNote:
-    'Estimated under the new policy: server search and page fetch are free, so cost comes only from tokens, document parsing and voice.',
-  billingRatesTitle: 'Billing rates',
+  billingSearchFreeLabel: 'Search pricing',
+  billingSearchFreeDesc: 'Google Search charges are not estimated by the app.',
+  billingSearchFreeValue: 'Not estimated',
+  billingSearchFreeNote: 'Gemini usage costs are not estimated by the app.',
+  billingRatesTitle: 'Usage pricing',
   billingRateModel: 'Rate ({model}, CNY / million tokens)',
   billingRateTokens: 'miss {miss} · hit {hit} · output {output}',
+  billingRateUnknown: 'Not estimated',
   billingRatePerCall: '{price} CNY / call',
   billingRatePerPage: '{price} CNY / page',
   billingRatePerChar: '{price} CNY / char',
   billingRatePerSecond: '{price} CNY / sec',
-  billingRatesHint:
-    'Estimated from the official price page: weekdays 09:00–12:00 and 14:00–18:00 are peak with double rates; everything else is off-peak. Unknown models fall back to Flash pricing.',
+  billingRatesHint: 'Gemini API prices depend on the selected model and Google billing; this app does not estimate them.',
   settingDialogAsideAgentToolsOptionLabel: 'Browser tools',
   agentToolsSectionTitle: 'Browser agent tools',
   genuiUntitled: 'GenUI',
@@ -656,7 +654,7 @@ export const en = {
   memoryExtractEngineDesc:
     'Choose which model auto-extract uses; “Local model” uses the last local model you selected, even during cloud chats.',
   memoryExtractAuto: 'Follow the current model',
-  memoryExtractFlash: 'DeepSeek Flash API',
+  memoryExtractFlash: 'Gemini API',
   memoryExtractLocal: 'Local model',
   memoryExtractLocalMissing:
     'No local model selected yet: pick and download one under Local models first, otherwise extraction falls back to the Flash API.',
@@ -740,23 +738,20 @@ export const en = {
     'When on, the reasoning collapses once a reply finishes, leaving only the “Thought for N seconds” title (click it to expand); older replies start collapsed too, while a reply that is still generating stays open. Display only — requests are unchanged.',
   dailyUsageSection: 'Daily usage and alerts',
   dailyUsageTokens: 'Today tokens',
-  dailyUsageCost: 'Today cost',
   dailyUsageTitle: 'Today’s usage',
-  dailyUsageText: 'Today {tokens} tokens · {cost}',
+  dailyUsageText: 'Today {tokens} tokens',
   dailyLimitEnabledLabel: 'Enable daily limits',
   dailyLimitEnabledDesc: 'Alerts once per day when a limit is reached; requests are never blocked.',
   dailyTokenLimitLabel: 'Daily token limit',
-  dailyCostLimitLabel: 'Daily cost limit (yuan)',
   dailyResetButton: 'Reset today',
   dailyResetToast: 'Today’s usage reset',
   dailyTokenLimitToast: 'Today’s token usage {used} / {limit} reached',
-  dailyCostLimitToast: 'Today’s cost {used} / {limit} reached',
   settingsModel: 'Current model',
   settingsModelDescription:
-    'Switch from the leftmost control in the input toolbar; DeepSeek Flash / V4 Pro are built in, and the list can be fetched from the cloud. V4 Pro does not support server-side web search, link reading, cloud titles or image input — use Flash for those.',
+    'Switch from the leftmost control in the input toolbar; Gemini 3.6 Flash is built in, and additional Gemini models can be fetched from Google.',
   settingsStreamOutput: 'Stream output',
   settingsStreamOutputDescription:
-    'Streams the reply as it arrives; turn off to render it after completion. Anti-retraction still preserves the final content.',
+    'Gemini generateContent returns the completed response; turn off to keep it hidden until the response is fully processed.',
   settingsTemperature: 'Temperature',
   settingsTemperatureDescription:
     'Sampling temperature from 0 to 2; higher is more random. The server always uses 1 in thinking mode.',
@@ -850,9 +845,9 @@ export const en = {
   avatarMenuSettingsDialogThemeSelectLightOption: 'Light',
   avatarMenuSettingsDialogThemeSelectDarkOption: 'Dark',
   avatarMenuSettingsDialogThemeSelectSystemOption: 'System',
-  apiKeyStart: 'Enter an API Key to get started',
-  apiKeyEdit: 'Edit API Key',
-  apiKeyPlaceholder: 'Enter API Key',
+  apiKeyStart: 'Enter a Gemini API Key to get started',
+  apiKeyEdit: 'Edit Gemini API Key',
+  apiKeyPlaceholder: 'Enter Gemini API Key',
   apiKeyVerifying: 'Verifying...',
   confirm: 'Confirm',
   apiKeyInvalid: 'Invalid API Key. Please check it and try again.',
@@ -899,7 +894,7 @@ export const en = {
   deactivatedSearchTooltip: 'Search the web when necessary',
   search: 'Search',
   serverToolsUnsupported:
-    'DeepSeek V4 Pro does not support server-side web search, link reading or cloud-generated titles; switch to DeepSeek Flash for web access.',
+    'The selected Gemini model does not support the requested Google Search tool.',
   uploadFile: 'Upload files',
   chatInputStopButtonTooltip: 'Stop',
   uploadMaxMBSize: 'File exceeds the size limit ({size} MB). Please adjust and try again.',
@@ -1150,7 +1145,7 @@ export const en = {
   settingsAutoTuneStrategyDescription:
     'Adaptive classifies the context first; the other options are fixed profiles.',
   settingsAutoTuneHint:
-    'DeepSeek’s Anthropic-compatible API only accepts temperature and top_p; other parameters are never sent.',
+    'AutoTune selects supported Gemini generation settings from the prompt context.',
   settingsStm: 'Output shaping',
   settingsStmDescription:
     'Post-processes reply text to drop hedging, or to be more direct and casual.',
@@ -1285,11 +1280,10 @@ export const en = {
   statsKpiActiveDays: 'Active days',
   statsKpiSearches: 'Web searches',
   statsTrendTitle: 'Daily usage',
-  statsTrendHint:
-    'Left bar is tokens (input incl. cache + output), right bar is estimated cost; hover for details.',
+  statsTrendHint: 'Daily token usage; hover for request details.',
   statsLegendTokens: 'tokens',
   statsLegendCost: 'cost',
-  statsTrendTooltip: '{date}: {tokens} tokens · {cost} · {requests} requests',
+  statsTrendTooltip: '{date}: {tokens} tokens · {requests} requests',
   statsHeatmapTitle: 'Activity heatmap',
   statsHeatmapLess: 'Less',
   statsHeatmapMore: 'More',
@@ -1304,7 +1298,7 @@ export const en = {
   statsCompositionOutput: 'Output',
   statsModelsTitle: 'By model',
   statsModelsHint:
-    'Unknown models are estimated at DeepSeek Flash prices; local model tokens are counted but cost nothing.',
+    'Gemini model prices are not estimated here; local model tokens are counted but cost nothing.',
   statsModelMeta: '{requests} requests · {tokens} tokens',
   statsContextTitle: 'Context statistics',
   statsContextActive: 'Current context',
@@ -1332,17 +1326,14 @@ export const en = {
     'The ledger keeps the last {days} days and stores aggregate numbers only, never message text.',
   statsMetricLabel: 'Chart metric',
   statsMetricTokens: 'Tokens',
-  statsMetricCost: 'Cost',
   statsMetricRequests: 'Requests',
-  statsTrendHintSingle:
-    'Daily bars for the selected metric; hover to see tokens, cost and requests.',
+  statsTrendHintSingle: 'Daily bars for the selected metric; hover to see tokens and requests.',
   statsHourlyTitle: 'Hourly distribution',
   statsHourlyHint: 'In the selected range {requests} requests landed in the {hour}:00 hour.',
   statsHourTooltip: '{hour}:00 — {requests} requests',
   statsSessionRankTitle: 'Session ranking',
   statsSessionRankColumnSession: 'Session',
   statsSessionRankColumnTokens: 'Tokens',
-  statsSessionRankColumnCost: 'Cost',
   statsSessionRankColumnRequests: 'Requests',
   statsSessionRankColumnActions: 'Actions',
   statsSessionRankOpen: 'Open',
@@ -1353,10 +1344,9 @@ export const en = {
   statsExtrasTtsChars: 'TTS characters',
   statsExtrasAsrSeconds: 'ASR seconds',
   statsExtrasHint:
-    'Search and document parsing bill per call / page; voice usage comes from local read-aloud and dictation.',
+    'Search, document parsing and voice figures show usage only; Gemini billing is not estimated.',
   statsWeekTitle: 'Last 7 days',
   statsWeekTokens: '{tokens} tokens',
-  statsWeekCost: 'Estimated {cost}',
   statsWeekRequests: '{requests} requests',
   statsWeekHint:
     'Usage across the whole app for the last 7 days, for comparison with this session.',
@@ -1399,8 +1389,7 @@ export const en = {
   billingReplies: '{count} replies',
   billingTotal: 'Total',
   billingDiscount: 'Voice limited-time 50% off',
-  billingNote:
-    "Estimated with DeepSeek's published prices; the invoice is authoritative. Document pages are estimated from file size.",
+  billingNote: 'Gemini API billing is not estimated by the app.',
   billingPages: 'about {count} pages',
   billingEmpty: 'No billable usage yet',
 
@@ -2077,7 +2066,7 @@ export const en = {
   changelogV274Transfer:
     'Downloaded models export as .mlcmodel bundles and import on another browser or device: weights, tokenizer, config and wasm are streamed by offset, so multi-GB files never have to fit in memory',
   changelogV274NoKey:
-    'A DeepSeek API key is no longer required while a local model is selected; local models accept text only, ignore attachments and derive the session title from the question',
+    'A Gemini API key is no longer required while a local model is selected; local models accept text only, ignore attachments and derive the session title from the question',
   changelogV274Docs:
     'Docs cover local models, the MLC-LLM API and bundle import/export; version bumped to 2.7.4',
   changelogV274Apk:
@@ -2151,7 +2140,7 @@ export const en = {
   settingsCompressThresholdDescription:
     'With auto-compress on, earlier rounds are summarized once the context reaches this token count; “Follow context pressure” keeps the 80% window rule. A low threshold adds summarization API cost.',
   settingsCompressThresholdAuto: 'Follow context pressure',
-  balanceTitle: 'DeepSeek account balance',
+  balanceTitle: 'Gemini account balance',
   balanceDescription: 'Query the balance of the account that owns the current API key.',
   balanceNeedsKey: 'Add an API key under Data first.',
   balanceRefresh: 'Query balance',
@@ -2173,21 +2162,21 @@ export const en = {
   accountTodayTokens: 'Tokens today',
   accountBilledTokens: 'Billed {tokens} (local models are free)',
   accountTodayCost: 'Cost today',
-  accountTodayCostHint: 'Estimated with current model and peak pricing',
+  accountTodayCostHint: 'Gemini billing is not estimated by this app',
   accountMonthTokens: 'Tokens, last 30 days',
   accountMonthRequests: '{count} requests',
   accountMonthCost: 'Cost, last 30 days',
-  accountMonthCostHint: 'Model token cost only, excluding speech and extras',
+  accountMonthCostHint: 'Gemini billing is not estimated by this app',
   accountSearchesHint: 'Web search calls',
   accountPagesHint: 'Parsed document pages',
   accountVoiceHint: 'Voice usage on this device',
   accountExtraApiNote:
-    'Extra API usage: auto memory extraction, long-chat compression, speech recognition and read-aloud all call DeepSeek and may consume quota; local models only zero out token costs, these extras are still billed.',
+    'Additional Gemini calls, such as memory extraction and long-chat compression, may incur API usage. Local model chats do not incur Gemini token charges.',
   chatModeLocalOnlyChat: 'Local models support Chat only',
   localModelFilesSkipped:
     '{count} attachment(s) are not text and were skipped by the local model; switch to a cloud model for images',
   localModelSearchNeedsKey:
-    'Web search for local models needs a DeepSeek API key; search was skipped this turn',
+    'Web search for local models needs a Gemini API key; search was skipped this turn',
   changelogV275Title: 'v2.7.5 · 2026-11',
   changelogV275Upstream:
     'Merged upstream 0.1.3: before reusing Files API attachments, old images are checked against the 4096 px long edge, oversized images are resized on upload, and stale oversized file ids trigger a re-upload',

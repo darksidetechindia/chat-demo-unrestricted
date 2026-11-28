@@ -2,16 +2,16 @@
   <img src="./brand.png" alt="在这个客户端中，有无数的天才想要在肥鱼图标里，证明自己是天才。可是在带锁图标里，天才只是门槛。" width="49%"><img src="./brand_2.jpg" alt="你应该放弃这世间所有的C端客户端，来体验宇宙最强对抗路神作，这是你唯一和顶级开源模型厮杀的机会" width="49%">
 </p>
 
-<h1 align="center">deepseek unrestricted chat harness</h1>
+<h1 align="center">Gemini Unrestricted Chat Harness</h1>
 
 <p align="center">
-  deepseek unrestricted chat harness —— 基于 DeepSeek API 的静态聊天前端，带解除限制模式、回复改写与参数直调<br>
+  Gemini Unrestricted Chat Harness —— 基于 Google Gemini API 的静态聊天前端，使用 `generateContent`，带解除限制模式、回复改写与参数直调<br>
   <a href="./README.md">English</a> | 简体中文
 </p>
 
 > 本项目是官方示例 [deepseek-ai/chat-demo](https://github.com/deepseek-ai/chat-demo) 的**非官方修改版**（fork），MIT 许可。
 > 所有改动都在浏览器里完成：请求体怎么拼、回复怎么存、界面怎么显示。没有代理、没有中转服务，
-> API Key 与对话记录仍只保存在你自己的浏览器里。
+> Gemini API Key 保存在浏览器中并由浏览器直接发送给 Google；聊天记录保存在本机。
 >
 > 🔗在线版：<https://chat-unrestricted.fur0.com/>
 >
@@ -42,6 +42,8 @@
 - **安卓端**：APK 构建、应用内更新检测、NanoVM 联网内置代理；WebVM 因 Android WebView 不支持跨源隔离而只能在浏览器里运行，Unkernel 在 WebView 支持 JSPI 时可直接使用。
 
 ## 文档导航
+
+在「设置 → 数据管理」填写 Gemini API Key。密钥保存在浏览器 localStorage 中，并通过 `x-goog-api-key` 请求头直接发送给 Google。
 
 README 已经拆成 `docs/zh/` 下的分册，首页只保留简介与入口；英文文档在 [`docs/en/`](docs/en/README.md)。
 

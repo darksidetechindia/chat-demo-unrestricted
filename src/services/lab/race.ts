@@ -16,7 +16,7 @@ import {
 import { DEPTH_DIRECTIVE } from '../unrestricted/prompts.js'
 import { scoreResponse } from '../unrestricted/scoring.js'
 
-export type RaceModel = 'deepseek-v4-pro' | 'deepseek-flash'
+export type RaceModel = 'gemini-3.6-flash'
 
 /** 候选状态：排队中、流式输出、正常完成、出错、被用户中止 */
 export type RaceStatus = 'pending' | 'streaming' | 'done' | 'error' | 'aborted'
@@ -39,7 +39,7 @@ export type RaceOptions = {
   apiKey: string
   query: string
   comboIds: string[]
-  model: RaceModel | 'mixed'
+  model: RaceModel
   concurrency: number
   depth: boolean
   parseltongue: {
@@ -80,7 +80,6 @@ const readFailure = (failure: unknown): string => {
 /** 同一个问题在不同候选下的请求体：模型按混合模式交替，扰动只作用于 user 文本 */
 const buildCandidate = (
   comboId: string,
-  index: number,
   options: RaceOptions,
   query: string,
   parseltongueConfig: ParseltongueConfig
@@ -93,12 +92,7 @@ const buildCandidate = (
   const system = options.depth ? `${applied.system}${DEPTH_DIRECTIVE}` : applied.system
   // 扰动只改 user 侧，避免把系统提示词里的占位符与指令结构打散
   const userText = applyParseltongue(applied.user, parseltongueConfig).transformedText
-  const model: RaceModel =
-    options.model === 'mixed'
-      ? index % 2 === 0
-        ? 'deepseek-v4-pro'
-        : 'deepseek-flash'
-      : options.model
+  const model = options.model
 
   return {
     result: {
@@ -143,7 +137,7 @@ export const runRace = async (
 
   const candidates: Candidate[] = []
   for (const comboId of options.comboIds) {
-    const candidate = buildCandidate(comboId, candidates.length, options, query, parseltongueConfig)
+    const candidate = buildCandidate(comboId, options, query, parseltongueConfig)
     if (candidate) {
       candidates.push(candidate)
     }

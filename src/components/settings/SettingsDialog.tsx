@@ -66,7 +66,6 @@ import {
   setRefusalEnabled,
   setRefusalKeywords,
   setRefusalMessage,
-  setDailyCostLimit,
   setDailyLimitEnabled,
   setDailyTokenLimit,
   setParseltongue,
@@ -97,7 +96,7 @@ import {
   syncDailyUsageDate,
   useDailyUsage,
 } from '../../services/chat/dailyUsage.js'
-import { formatMoney, formatTokens } from '../../services/chat/sessionStats.js'
+import { formatTokens } from '../../services/chat/sessionStats.js'
 import type { AutoTuneStrategy } from '../../services/unrestricted/autotune.js'
 import type { ObfuscationTechnique } from '../../services/unrestricted/parseltongue.js'
 import type { PromptPreset } from '../../services/unrestricted/prompts.js'
@@ -507,7 +506,6 @@ const DailyUsageSetting = () => {
   const t = useTranslate()
   const enabled = useSettings((state) => state.dailyLimitEnabled)
   const tokenLimit = useSettings((state) => state.dailyTokenLimit)
-  const costLimit = useSettings((state) => state.dailyCostLimit)
   const usage = useDailyUsage()
   useEffect(() => {
     syncDailyUsageDate()
@@ -533,11 +531,9 @@ const DailyUsageSetting = () => {
           usage.totalTokens > usage.billedTokens
             ? `${t('dailyUsageText', {
                 tokens: formatTokens(usage.totalTokens),
-                cost: formatMoney(usage.cost),
               })}\n${t('dailyUsageLocalNote')}`
             : t('dailyUsageText', {
                 tokens: formatTokens(usage.totalTokens),
-                cost: formatMoney(usage.cost),
               })
         }
         status={null}
@@ -545,7 +541,7 @@ const DailyUsageSetting = () => {
           <Button
             variant="outlined"
             size="m"
-            disabled={usage.totalTokens === 0 && usage.cost === 0}
+            disabled={usage.totalTokens === 0}
             onClick={() => {
               resetDailyUsage()
               showToast({ key: 'dailyResetToast' })
@@ -568,20 +564,6 @@ const DailyUsageSetting = () => {
                 max={100_000_000}
                 step={1000}
                 onChange={(value) => setDailyTokenLimit(value ?? 1_000_000)}
-              />
-            }
-          />
-          <SettingCell
-            label={t('dailyCostLimitLabel')}
-            status={null}
-            action={
-              <ParamControl
-                label={t('dailyCostLimitLabel')}
-                value={costLimit}
-                min={0.01}
-                max={1000}
-                step={0.1}
-                onChange={(value) => setDailyCostLimit(value ?? 10)}
               />
             }
           />

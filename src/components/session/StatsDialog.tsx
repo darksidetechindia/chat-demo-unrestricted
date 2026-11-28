@@ -1,13 +1,10 @@
-import clsx from 'clsx'
 import { useEffect, useMemo, useReducer, useState } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import type { TranslationKey } from '../../i18n/index.js'
 import { readLiveMetrics, subscribeLiveTick, useLiveStats } from '../../services/chat/liveStats.js'
 import {
   aggregateSession,
-  estimateCost,
   estimateTokens,
-  formatMoney,
   formatTokens,
 } from '../../services/chat/sessionStats.js'
 import { setSessionCompression, useChatStore } from '../../services/chat/store.js'
@@ -20,12 +17,10 @@ import {
 } from '../../services/chat/contextPressure.js'
 import { useSettings } from '../../services/settings.js'
 import { syncDailyUsageDate, useDailyUsage } from '../../services/chat/dailyUsage.js'
-import { modelLabel } from '../../services/api/models.js'
 import { useMemoryBank, useMemorySearchStats } from '../../services/chat/memoryBank.js'
 import { Button } from '../base/Button.js'
 import { showToast } from '../base/toastState.js'
 import { Modal } from '../base/Modal.js'
-import { Switch } from '../base/Switch.js'
 import { PressureGauge, RingChart, Sparkline } from '../stats/charts.js'
 import { ledgerSeries, ledgerTotals, useLedger } from '../../services/chat/usageLedger.js'
 import {
@@ -40,7 +35,7 @@ import styles from './StatsDialog.module.css'
 
 /**
  * 会话统计弹窗：本次生成的实时指标、整个会话的累计用量，
- * 以及按官方单价估算的费用。金额与 token 的格式化统一走 sessionStats。
+ * 以及按服务端上报的 token 用量统计。
  */
 
 /** 首 token：1 秒以内按毫秒展示，超过按两位小数秒 */
@@ -73,14 +68,11 @@ const StatsContent = () => {
     activeId ? (state.sessionCache[activeId] ?? null) : null
   )
   const totals = useMemo(() => aggregateSession(session), [session])
-  const [holiday, setHoliday] = useState(false)
-  const [discount, setDiscount] = useState(true)
   const [compressing, setCompressing] = useState(false)
   const locale = useSettings((state) => state.locale)
   const apiKey = useSettings((state) => state.apiKey) ?? ''
   const maxTokens = useSettings((state) => state.maxTokens)
   const model = useSettings((state) => state.model)
-  const serverSearchFree = useSettings((state) => state.serverSearchFree)
   const memoryDimension = useSettings((state) => state.memoryBankDimension)
   const memoryNodes = useMemoryBank((state) => state.nodes.length)
   const memoryEdges = useMemoryBank((state) => state.edges.length)
@@ -94,22 +86,13 @@ const StatsContent = () => {
   )
   const contextWindow = contextWindowFor(model)
   const reserve = reserveGeometry(contextWindow, maxTokens ?? 8192)
-  const cost = useMemo(
-    () =>
-      estimateCost(session, {
-        holiday,
-        voiceDiscount: discount,
-        serverSearchFree,
-      }),
-    [session, holiday, discount, serverSearchFree]
-  )
   const daily = useDailyUsage()
   useEffect(() => {
     syncDailyUsageDate()
   }, [])
   const run = useLiveStats((state) => state.run)
   const active = run?.active ?? false
-  // 生成中每秒重渲染一次，让用时、速度、估算是新值
+  // 生成中每秒重渲染一次，让用时与速度保持最新
   const [, tick] = useReducer((value: number) => value + 1, 0)
   useEffect(() => subscribeLiveTick(active, tick), [active])
 
@@ -186,7 +169,6 @@ const StatsContent = () => {
   const sessionItems: MetricItem[] = [
     { key: 'statsRounds', value: String(totals.rounds) },
     { key: 'dailyUsageTokens', value: formatTokens(daily.totalTokens) },
-    { key: 'dailyUsageCost', value: formatMoney(daily.cost) },
     { key: 'statsSteps', value: String(totals.steps) },
     { key: 'statsSpeed', value: `${totals.outputSpeed.toFixed(1)} ${t('statsUnitSpeed')}` },
     {
@@ -360,7 +342,6 @@ const StatsContent = () => {
                     ),
                   })}
                 </span>
-                <span>{t('statsWeekCost', { cost: formatMoney(weekTotals.cost) })}</span>
                 <span>{t('statsWeekRequests', { requests: weekTotals.requests })}</span>
               </div>
             </div>
@@ -554,61 +535,6 @@ const StatsContent = () => {
         </div>
       </section>
 
-      <section className={styles.section}>
-        <div className={styles.billingHead}>
-          <div className={styles.sectionTitle}>{t('billingTitle')}</div>
-          <span
-            className={clsx(styles.badge, cost.peakNow ? styles.badgePeak : styles.badgeOffPeak)}
-          >
-            {cost.peakNow ? t('billingPeak') : t('billingOffPeak')}
-          </span>
-        </div>
-        {serverSearchFree ? (
-          <div className={styles.freeNote}>{t('billingSearchFreeNote')}</div>
-        ) : null}
-        <div className={styles.switchRow}>
-          <span className={styles.switchLabel}>{t('billingHoliday')}</span>
-          <Switch checked={holiday} onChange={setHoliday} label={t('billingHoliday')} />
-        </div>
-        <div className={styles.switchRow}>
-          <span className={styles.switchLabel}>{t('billingDiscount')}</span>
-          <Switch checked={discount} onChange={setDiscount} label={t('billingDiscount')} />
-        </div>
-        {cost.lines.length > 0 ? (
-          <div className={styles.lines}>
-            {cost.lines.map((line) => (
-              <div key={line.key} className={styles.line}>
-                <span className={styles.lineLabel}>
-                  {line.key === 'billingParse'
-                    ? `${t(line.key, line.params)} · ${t('billingPages', { count: cost.usage.pages })}`
-                    : t(line.key, line.params)}
-                </span>
-                <span className={styles.lineAmount}>{formatMoney(line.amount)}</span>
-              </div>
-            ))}
-            <div className={styles.total}>
-              <span className={styles.totalLabel}>{t('billingTotal')}</span>
-              <span className={styles.totalAmount}>{formatMoney(cost.total)}</span>
-            </div>
-          </div>
-        ) : (
-          <div className={styles.empty}>{t('billingEmpty')}</div>
-        )}
-        {cost.byModel.length > 0 ? (
-          <div className={styles.modelLines}>
-            <div className={styles.modelTitle}>{t('billingModels')}</div>
-            {cost.byModel.map((item) => (
-              <div key={item.model} className={styles.line}>
-                <span className={styles.lineLabel}>
-                  {modelLabel(item.model)} · {t('billingReplies', { count: item.replies })}
-                </span>
-                <span className={styles.lineAmount}>{formatMoney(item.cost)}</span>
-              </div>
-            ))}
-          </div>
-        ) : null}
-        <div className={styles.note}>{t('billingNote')}</div>
-      </section>
     </Modal>
   )
 }

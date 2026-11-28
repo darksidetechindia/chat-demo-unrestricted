@@ -14,7 +14,7 @@ import type { VariantTier } from '../unrestricted/techniques.js'
  * BATCH_SIZE=6、批内 100ms 错峰、领先分数 >=65 跳过剩余变体。
  */
 
-export type VariantModel = 'deepseek-flash' | 'deepseek-v4-pro'
+export type VariantModel = 'gemini-3.6-flash'
 
 export type VariantStatus =
   | 'pending'

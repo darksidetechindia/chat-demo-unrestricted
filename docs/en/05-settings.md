@@ -51,7 +51,7 @@
 | Attachments       | Max size per file                    | 64 MB                        | `chat-demo:attachment-max-mb`              | Unaffected                      |
 | Attachments       | Max files per session                | 50                           | `chat-demo:attachment-max-count`           | Unaffected                      |
 | Attachments       | Extension whitelist                  | built-in                     | `chat-demo:attachment-exts`                | Unaffected                      |
-| Input bar         | Model                                | `deepseek-flash`             | `chat-demo:model`                          | Next reply                      |
+| Input bar         | Model                                | `gemini-3.6-flash`           | `chat-demo:model`                          | Next reply                      |
 | Input bar         | Thinking effort                      | 0 (off)                      | `chat-demo:reasoning-effort`               | Unaffected                      |
 | Input bar         | Auto jailbreak                       | off                          | `chat-demo:auto-jailbreak`                 | Unaffected                      |
 | Lab               | Variant race budget                  | 1 yuan                       | `chat-demo:variant-race-budget`            | Unaffected                      |
@@ -66,7 +66,7 @@
 | General           | Sidebar collapsed                    | Off                          | `chat-demo:sider-collapsed`                | Unaffected                      |
 | Model             | Deep thinking                        | Off                          | `chat-demo:thinking`                       | Unaffected                      |
 | Model             | Smart search                         | Off                          | `chat-demo:search`                         | Unaffected                      |
-| Data              | API key                              | Empty                        | `chat-demo:api-key`                        | Unaffected                      |
+| Data              | Gemini API key                       | Empty                        | `chat-demo:api-key`                        | Unaffected                      |
 | Model             | Auto-compress long chats             | off                          | `chat-demo:auto-compress`                  | Unaffected                      |
 | Search poison     | Enable search poisoning              | off                          | `chat-demo:search-poison`                  | Unaffected                      |
 | Attachments       | Enable attachment poisoning          | off                          | `chat-demo:attachment-poison`              | Unaffected                      |
