@@ -231,20 +231,14 @@ export const aggregateSession = (session: Session | null): SessionTotals => {
   return totals
 }
 
-/** 官方单价：元 / 百万 tokens，空闲时段；高峰时段按 2 倍 */
+/** Models without a configured price remain unpriced rather than borrowing another provider's rate. */
 const MODEL_PRICE: Record<string, { cacheHit: number; cacheMiss: number; output: number }> = {
-  'deepseek-flash': { cacheHit: 0.02, cacheMiss: 1, output: 4 },
-  'deepseek-v4-pro': { cacheHit: 0.15, cacheMiss: 4.5, output: 13.5 },
 }
 
-/** 联网搜索与抓取：5 元 / 1000 次 */
-const SEARCH_PER_CALL = 5 / 1000
-/** 文件解析：1.5 元 / 1000 页 */
-const PARSE_PER_PAGE = 1.5 / 1000
-/** 语音合成：3 元 / 10000 字符（限时 5 折） */
-const TTS_PER_CHAR = 3 / 10000
-/** 语音识别：0.78 元 / 小时（限时 5 折） */
-const ASR_PER_SECOND = 0.78 / 3600
+const SEARCH_PER_CALL = 0
+const PARSE_PER_PAGE = 0
+const TTS_PER_CHAR = 0
+const ASR_PER_SECOND = 0
 
 /** 计费口径：统计页把单价摊开展示，避免用户去翻文档 */
 export const billingRates = () => ({
@@ -282,17 +276,19 @@ export const estimateTokens = (text: string): number => {
   return Math.ceil(tokens)
 }
 
-/** 按模型与时间取单价；未知模型按 flash 计 */
+/** 按模型与时间取单价；未知模型不估算费用 */
 export type ModelPrice = { cacheHit: number; cacheMiss: number; output: number }
 
 /** 本地模型（浏览器 WebLLM / 自建 MLC-LLM）不产生 API 费用 */
 export const LOCAL_MODEL_PRICE: ModelPrice = { cacheHit: 0, cacheMiss: 0, output: 0 }
 
-/** 未知模型按 Flash 价估算，避免云端模型没有价格时整段统计失效 */
-export const modelPriceFor = (model: string): ModelPrice =>
-  isLocalModel(model) ? LOCAL_MODEL_PRICE : (MODEL_PRICE[model] ?? MODEL_PRICE['deepseek-flash'])
+const UNKNOWN_MODEL_PRICE: ModelPrice = { cacheHit: 0, cacheMiss: 0, output: 0 }
 
-/** 是否在官方价格表里；界面用它提示「未知模型按 Flash 估算」，本地模型视为已知（免费） */
+/** 未知模型的费用显示为未知，避免套用其它模型的价格 */
+export const modelPriceFor = (model: string): ModelPrice =>
+  isLocalModel(model) ? LOCAL_MODEL_PRICE : (MODEL_PRICE[model] ?? UNKNOWN_MODEL_PRICE)
+
+/** Whether the model has a known price; local models are known to be free. */
 export const isKnownModel = (model: string): boolean => isLocalModel(model) || model in MODEL_PRICE
 
 /** 用服务端上报的用量算一次请求的费用（元） */
@@ -360,13 +356,10 @@ export const estimateCost = (
   options: {
     holiday?: boolean
     voiceDiscount?: boolean
-    /** 服务端搜索 / 抓取是否免费；默认按 2026-11-18 12:00 起的新政策免费 */
-    serverSearchFree?: boolean
   } = {}
 ): CostBreakdown => {
   const holiday = options.holiday ?? false
   const discount = options.voiceDiscount ?? true
-  const searchFree = options.serverSearchFree ?? true
   const usage = {
     cacheHit: 0,
     cacheMiss: 0,
@@ -398,7 +391,7 @@ export const estimateCost = (
       if (!replyUsage) {
         continue
       }
-      const model = reply.model ?? 'deepseek-flash'
+      const model = reply.model ?? 'gemini-3.6-flash'
       const price = modelPriceFor(model)
       const multiplier = isPeakHour(new Date(reply.createdAt), holiday) ? 2 : 1
       const replyCost =
@@ -443,7 +436,7 @@ export const estimateCost = (
       if (message.role !== 'assistant' || !message.usage) {
         continue
       }
-      const price = modelPriceFor(message.model ?? 'deepseek-flash')
+      const price = modelPriceFor(message.model ?? 'gemini-3.6-flash')
       const multiplier = isPeakHour(new Date(message.createdAt), holiday) ? 2 : 1
       sum += (message.usage.cache_read_input_tokens ?? 0) * price.cacheHit * multiplier
     }
@@ -458,16 +451,15 @@ export const estimateCost = (
       if (message.role !== 'assistant' || !message.usage) {
         continue
       }
-      const price = modelPriceFor(message.model ?? 'deepseek-flash')
+      const price = modelPriceFor(message.model ?? 'gemini-3.6-flash')
       const multiplier = isPeakHour(new Date(message.createdAt), holiday) ? 2 : 1
       sum += (message.usage.input_tokens ?? 0) * price.cacheMiss * multiplier
     }
     return sum
   })()
   const outputCost = modelCost - cacheHitCost - cacheMissCost
-  // 新政策：模型调用触发的服务端搜索与抓取不再计费，只保留次数用于展示
-  const searchCost = searchFree ? 0 : usage.search * SEARCH_PER_CALL
-  const fetchCost = searchFree ? 0 : usage.fetch * SEARCH_PER_CALL
+  const searchCost = usage.search * SEARCH_PER_CALL
+  const fetchCost = usage.fetch * SEARCH_PER_CALL
   const parseCost = usage.pages * PARSE_PER_PAGE
   const voiceFactor = discount ? 0.5 : 1
   const ttsCost = usage.ttsChars * TTS_PER_CHAR * voiceFactor

@@ -42,7 +42,7 @@ import {
 } from './BranchSwitcher.js'
 import styles from './AssistantMessage.module.css'
 
-const TOP_UP_URL = 'https://platform.deepseek.com/top_up'
+const TOP_UP_URL = 'https://aistudio.google.com/app/apikey'
 
 export const AssistantMessage = memo(function AssistantMessage({
   sessionId,

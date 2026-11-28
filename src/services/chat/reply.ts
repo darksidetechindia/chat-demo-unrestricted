@@ -30,12 +30,12 @@ import type {
  * 发送前 streamReply 会先补齐 serverId；仍为 null 的是本地没有原件的附件，不进入请求。
  */
 const toFileBlocks = (files: FileAttachment[]): FileBlockParam[] =>
-  files.flatMap(({ serverId, isImage }) =>
+  files.flatMap(({ serverId, isImage, mimeType }) =>
     serverId
       ? [
           {
             type: isImage ? 'image' : 'document',
-            source: { type: 'file', file_id: serverId },
+            source: { type: 'file', file_id: serverId, mime_type: mimeType },
           },
         ]
       : []
@@ -503,7 +503,7 @@ export const toRequestMessages = (
    * 若还有轮次提醒，这里把两者合并成一条，绝不产生相邻的两条提醒。
    */
   const appendReminder = (reminder: string | undefined) => {
-    // V4 Pro 不接受 latest_reminder 角色，提醒由调用方折进 system
+    // Models without a native reminder role have reminders folded into the following user turn.
     if (omitReminders) {
       return
     }

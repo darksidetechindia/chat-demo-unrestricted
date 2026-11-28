@@ -98,7 +98,7 @@ export const rateReply = (messageId: string, text: string, rating: 1 | -1): bool
     messageId,
     timestamp: Date.now(),
     contextType: meta?.contextType ?? 'conversational',
-    model: 'deepseek-flash',
+    model: 'gemini-3.6-flash',
     persona: 'default',
     params: meta?.params ?? NEUTRAL_PARAMS,
     rating,

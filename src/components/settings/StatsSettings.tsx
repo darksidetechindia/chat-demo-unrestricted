@@ -2,7 +2,6 @@ import clsx from 'clsx'
 import { useMemo, useState } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import { showToast } from '../base/toastState.js'
-import { Switch } from '../base/Switch.js'
 import { BarChart, Heatmap, RingChart, type BarColumn, type HeatCell } from '../stats/charts.js'
 import {
   LEDGER_KEEP_DAYS,
@@ -25,10 +24,7 @@ import {
 } from '../../services/chat/contextUsage.js'
 import { effectiveContextTokens, pressurePercent } from '../../services/chat/contextPressure.js'
 import {
-  billingRates,
-  formatMoney,
   formatTokens,
-  modelPriceFor,
   totalVoiceUsage,
 } from '../../services/chat/sessionStats.js'
 import {
@@ -40,9 +36,8 @@ import {
 import type { TranslationKey } from '../../i18n/index.js'
 import { selectSession, useChatStore } from '../../services/chat/store.js'
 import { closeSettings } from './settingsDialogState.js'
-import { setServerSearchFree, useSettings } from '../../services/settings.js'
+import { useSettings } from '../../services/settings.js'
 import { modelLabel } from '../../services/api/models.js'
-import { isLocalModel } from '../../services/local/catalog.js'
 import settingsStyles from './Settings.module.css'
 import styles from './StatsSettings.module.css'
 
@@ -68,7 +63,6 @@ const HEATMAP_DAYS = 56
 /** 趋势图的指标切换 */
 const METRICS = [
   { value: 'tokens', label: 'statsMetricTokens' },
-  { value: 'cost', label: 'statsMetricCost' },
   { value: 'requests', label: 'statsMetricRequests' },
 ] as const
 
@@ -113,11 +107,10 @@ export const StatsSettings = () => {
   const locale = useSettings((state) => state.locale)
   const model = useSettings((state) => state.model)
   const maxTokens = useSettings((state) => state.maxTokens)
-  const serverSearchFree = useSettings((state) => state.serverSearchFree)
   const days = useLedger((state) => state.days)
   const [rangeDays, setRangeDays] = useState(7)
-  // 趋势图可以切换看点：token / 费用 / 请求数
-  const [metric, setMetric] = useState<'tokens' | 'cost' | 'requests'>('tokens')
+  // 趋势图可以切换看点：token / 请求数
+  const [metric, setMetric] = useState<'tokens' | 'requests'>('tokens')
   const usageById = useContextUsage((state) => state.byId)
   const sessions = useChatStore((state) => state.sessions)
   const activeId = useChatStore((state) => state.activeId)
@@ -184,9 +177,6 @@ export const StatsSettings = () => {
         share: breakdownSum > 0 ? (breakdown[key] / breakdownSum) * 100 : 0,
       })).filter((row) => row.tokens > 0)
     : []
-  const rates = billingRates()
-  const price = modelPriceFor(model)
-
   const window = contextWindowFor(model)
   const entries = useMemo(() => contextUsageEntries(usageById), [usageById])
   const titleById = useMemo(
@@ -212,14 +202,10 @@ export const StatsSettings = () => {
     primary:
       metric === 'tokens'
         ? tokenTotal(day)
-        : metric === 'cost'
-          ? Number(day.cost.toFixed(6))
-          : day.requests,
-    secondary: metric === 'tokens' ? day.cost : undefined,
+        : day.requests,
     title: t('statsTrendTooltip', {
       date: day.date,
       tokens: formatTokens(tokenTotal(day)),
-      cost: formatMoney(day.cost),
       requests: day.requests,
     }),
   }))
@@ -253,7 +239,6 @@ export const StatsSettings = () => {
       key: 'statsKpiTokens',
       value: formatTokens(totals.input + totals.cacheRead + totals.cacheWrite + totals.output),
     },
-    { key: 'statsKpiCost', value: formatMoney(totals.cost) },
     {
       key: 'statsKpiCache',
       value: totals.cacheRate === null ? '—' : `${(totals.cacheRate * 100).toFixed(1)}%`,
@@ -403,11 +388,6 @@ export const StatsSettings = () => {
                     ),
                   })}
                 </span>
-                <span className={styles.modelCost}>
-                  {isLocalModel(item.model)
-                    ? t('statsModelLocalFree')
-                    : formatMoney(item.usage.cost)}
-                </span>
               </div>
             ))}
           </div>
@@ -424,7 +404,6 @@ export const StatsSettings = () => {
             <div className={styles.tableHead} role="row">
               <span role="columnheader">{t('statsSessionRankColumnSession')}</span>
               <span role="columnheader">{t('statsSessionRankColumnTokens')}</span>
-              <span role="columnheader">{t('statsSessionRankColumnCost')}</span>
               <span role="columnheader">{t('statsSessionRankColumnRequests')}</span>
               <span role="columnheader">{t('statsSessionRankColumnActions')}</span>
             </div>
@@ -437,9 +416,6 @@ export const StatsSettings = () => {
                   </span>
                   <span role="cell" className={styles.numeric}>
                     {formatTokens(item.tokens)}
-                  </span>
-                  <span role="cell" className={styles.numeric}>
-                    {formatMoney(item.cost)}
                   </span>
                   <span role="cell" className={styles.numeric}>
                     {item.requests}
@@ -521,64 +497,6 @@ export const StatsSettings = () => {
           <div className={styles.empty}>{t('contextBreakdownEmpty')}</div>
         )}
         <div className={styles.note}>{t('contextBreakdownHint')}</div>
-      </section>
-
-      <div className={settingsStyles.groupTitle}>{t('billingRatesTitle')}</div>
-      <section className={styles.card}>
-        <div className={styles.billingSwitch}>
-          <div className={styles.billingSwitchText}>
-            <span className={styles.billingSwitchLabel}>{t('billingSearchFreeLabel')}</span>
-            <span className={styles.billingSwitchDesc}>{t('billingSearchFreeDesc')}</span>
-          </div>
-          <Switch
-            checked={serverSearchFree}
-            onChange={setServerSearchFree}
-            label={t('billingSearchFreeLabel')}
-          />
-        </div>
-        <div className={styles.rateList}>
-          <div className={styles.rateRow}>
-            <span className={styles.rateName}>
-              {t('billingRateModel', { model: modelLabel(model) })}
-            </span>
-            <span className={styles.rateValue}>
-              {isLocalModel(model)
-                ? t('billingRateLocalNote')
-                : t('billingRateTokens', {
-                    miss: price.cacheMiss,
-                    hit: price.cacheHit,
-                    output: price.output,
-                  })}
-            </span>
-          </div>
-          <div className={styles.rateRow}>
-            <span className={styles.rateName}>{t('statsKpiSearches')}</span>
-            <span className={styles.rateValue}>
-              {serverSearchFree
-                ? t('billingSearchFreeValue')
-                : t('billingRatePerCall', { price: rates.searchPerCall })}
-            </span>
-          </div>
-          <div className={styles.rateRow}>
-            <span className={styles.rateName}>{t('statsExtrasPages')}</span>
-            <span className={styles.rateValue}>
-              {t('billingRatePerPage', { price: rates.parsePerPage })}
-            </span>
-          </div>
-          <div className={styles.rateRow}>
-            <span className={styles.rateName}>{t('statsExtrasTtsChars')}</span>
-            <span className={styles.rateValue}>
-              {t('billingRatePerChar', { price: rates.ttsPerChar })}
-            </span>
-          </div>
-          <div className={styles.rateRow}>
-            <span className={styles.rateName}>{t('statsExtrasAsrSeconds')}</span>
-            <span className={styles.rateValue}>
-              {t('billingRatePerSecond', { price: rates.asrPerSecond })}
-            </span>
-          </div>
-        </div>
-        <div className={styles.note}>{t('billingRatesHint')}</div>
       </section>
 
       <div className={settingsStyles.groupTitle}>{t('statsContextTitle')}</div>

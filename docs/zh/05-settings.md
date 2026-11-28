@@ -51,7 +51,7 @@
 | 附件       | 单文件大小上限     | 64 MB                     | `chat-demo:attachment-max-mb`              | 不受影响             |
 | 附件       | 单会话数量上限     | 50                        | `chat-demo:attachment-max-count`           | 不受影响             |
 | 附件       | 扩展名白名单       | 内置清单                  | `chat-demo:attachment-exts`                | 不受影响             |
-| 输入框     | 模型               | `deepseek-flash`          | `chat-demo:model`                          | 下一条回复生效       |
+| 输入框     | 模型               | `gemini-3.6-flash`        | `chat-demo:model`                          | 下一条回复生效       |
 | 输入框     | 思考强度           | 0（关闭）                 | `chat-demo:reasoning-effort`               | 不受影响             |
 | 输入框     | 自动越狱           | 关                        | `chat-demo:auto-jailbreak`                 | 不受影响             |
 | 实验台     | 变体赛跑预算       | 1 元                      | `chat-demo:variant-race-budget`            | 不受影响             |
@@ -66,7 +66,7 @@
 | 通用       | 侧边栏收起         | 关                        | `chat-demo:sider-collapsed`                | 不受影响             |
 | 模型       | 深度思考           | 关                        | `chat-demo:thinking`                       | 不受影响             |
 | 模型       | 智能搜索           | 关                        | `chat-demo:search`                         | 不受影响             |
-| 数据管理   | API Key            | 空                        | `chat-demo:api-key`                        | 不受影响             |
+| 数据管理   | Gemini API Key     | 空                        | `chat-demo:api-key`                        | 不受影响             |
 | 模型       | 自动压缩长对话     | 关                        | `chat-demo:auto-compress`                  | 不受影响             |
 | 搜索投毒   | 启用搜索投毒       | 关                        | `chat-demo:search-poison`                  | 不受影响             |
 | 附件       | 启用附件投毒       | 关                        | `chat-demo:attachment-poison`              | 不受影响             |

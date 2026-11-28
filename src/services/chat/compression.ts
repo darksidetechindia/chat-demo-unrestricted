@@ -111,7 +111,7 @@ const summarize = async (
       ? '你是对话压缩器。把用户给出的对话记录压缩成结构化摘要，固定包含：1) 目标与约束；2) 已确认的事实、决定与结论；3) 代码/文件/产物的当前状态；4) 未完成事项与下一步；5) 重要错误与规避方式。用第三人称中文分条列出，保留关键标识符与数字；不要编造，不要评论，只输出摘要正文。'
       : 'You compress conversations. Summarise the supplied transcript into a structured summary with: 1) goals and constraints; 2) confirmed facts, decisions and conclusions; 3) current state of code/files/artifacts; 4) open items and next steps; 5) important errors and workarounds. Use third person bullets, keep identifiers and numbers; do not invent, do not comment; output only the summary body.'
   const body = {
-    model: 'deepseek-flash' as const,
+    model: 'gemini-3.6-flash' as const,
     system,
     messages: [{ role: 'user' as const, content: transcript }],
     thinking: { type: 'disabled' as const },

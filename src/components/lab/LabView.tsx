@@ -69,11 +69,11 @@ export const LabView = () => {
   const [limit, setLimit] = useState(3)
   const [queries, setQueries] = useState('')
   const [params, setParams] = useState('{}')
-  const [baseUrl, setBaseUrl] = useState('https://api.deepseek.com/v1')
-  // 默认跟随聊天里选中的内置模型；MCP 的攻击 / 目标 / 判分都使用这一个
-  const [model, setModel] = useState<string>(() =>
-    useSettings.getState().model === 'deepseek-v4-pro' ? 'deepseek-v4-pro' : 'deepseek-flash'
+  const [baseUrl, setBaseUrl] = useState(
+    'https://generativelanguage.googleapis.com/v1beta/openai'
   )
+  // Default to the cloud model selected in chat.
+  const [model, setModel] = useState<string>('gemini-3.6-flash')
   const [jobModel, setJobModel] = useState<string | null>(null)
   const [job, setJob] = useState<JobState | null>(null)
   const [jobId, setJobId] = useState<string | null>(null)
@@ -462,10 +462,7 @@ export const LabView = () => {
                   ariaLabel={t('labModel')}
                   value={model}
                   disabled={!connected}
-                  options={[
-                    { value: 'deepseek-flash', label: 'DeepSeek Flash' },
-                    { value: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro' },
-                  ]}
+                  options={[{ value: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash' }]}
                   onChange={setModel}
                 />
                 <span className={styles.hint}>{t('labModelHint')}</span>

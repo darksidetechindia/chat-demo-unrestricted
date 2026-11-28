@@ -31,7 +31,7 @@ export type ThemePreference = 'light' | 'dark' | 'system'
 /** 本机设置，存 localStorage：API Key、语言、主题、位置、朗读音色、深度思考与智能搜索开关、模型参数、提示词开关、侧边栏收起状态 */
 type Settings = {
   apiKey: string | null
-  /** 当前模型：内置 flash / v4-pro，或云端列表里的任意 id */
+  /** Current Gemini or local model id. */
   model: ChatModel
   /** 是否逐字渲染回复；关闭后等完整回复生成完再显示 */
   streamOutput: boolean
@@ -65,7 +65,7 @@ type Settings = {
   autoExtractMemory: boolean
   /** 记忆更新时弹出提示气泡（默认开启，关闭后静默保存） */
   memoryUpdateNotice: boolean
-  /** 自动提炼使用的模型：auto 跟随当前聊天模型，flash 固定 DeepSeek Flash，local 固定本地模型 */
+  /** Memory extraction engine: auto follows the current model, flash uses Gemini, local uses a local model. */
   memoryExtractEngine: 'auto' | 'flash' | 'local'
   /** 网状记忆库是否参与检索 */
   memoryBankEnabled: boolean
@@ -88,15 +88,9 @@ type Settings = {
   customTool: CustomInjectionConfig
   /** 附件投毒：上传前往附件里写入文本 */
   attachmentPoison: AttachmentPoisonConfig
-  /** 每日 Token / 费用提醒 */
+  /** 每日 Token 用量提醒 */
   dailyLimitEnabled: boolean
-  /**
-   * 服务端搜索 / 网页抓取是否免费。
-   * 官方自北京时间 2026-11-18 12:00 起不再对这两项计费，默认按新政策估算。
-   */
-  serverSearchFree: boolean
   dailyTokenLimit: number
-  dailyCostLimit: number
   /** 变体赛跑的预算上限（元） */
   variantRaceBudget: number
   /** 变体赛跑的开跑确认已永久关闭 */
@@ -188,9 +182,7 @@ const KEYS = {
   memoryBankEdgeWeight: 'chat-demo:memory-bank-edge-weight',
   memoryBankTagExpansion: 'chat-demo:memory-bank-tag-expansion',
   dailyLimitEnabled: 'chat-demo:daily-limit-enabled',
-  serverSearchFree: 'chat-demo:server-search-free',
   dailyTokenLimit: 'chat-demo:daily-token-limit',
-  dailyCostLimit: 'chat-demo:daily-cost-limit',
   variantRaceBudget: 'chat-demo:variant-race-budget',
   variantRaceConfirmDismissed: 'chat-demo:variant-race-confirm-dismissed',
   search: 'chat-demo:search',
@@ -251,7 +243,10 @@ export const isChineseBrowser = (): boolean =>
 
 const initialModel = (): ChatModel => {
   const saved = read(KEYS.model)
-  return saved !== null && saved.trim() !== '' ? saved.trim() : 'deepseek-flash'
+  if (saved === 'deepseek-flash' || saved === 'deepseek-v4-pro') {
+    return 'gemini-3.6-flash'
+  }
+  return saved !== null && saved.trim() !== '' ? saved.trim() : 'gemini-3.6-flash'
 }
 
 const initialLocale = (): Locale => {
@@ -487,9 +482,7 @@ export const useSettings = create<Settings>(() => ({
   memoryBankTagExpansion: read(KEYS.memoryBankTagExpansion) === 'true',
   dailyLimitEnabled: read(KEYS.dailyLimitEnabled) === 'true',
   // 缺省为 true：新政策已生效，只有显式存过 false 才按旧规则计算
-  serverSearchFree: read(KEYS.serverSearchFree) !== 'false',
   dailyTokenLimit: initialNumber(KEYS.dailyTokenLimit, 1_000_000, 1000, 100_000_000),
-  dailyCostLimit: initialNumber(KEYS.dailyCostLimit, 10, 0.01, 100_000),
   variantRaceBudget: initialNumber(KEYS.variantRaceBudget, 1, 0.01, 1000),
   variantRaceConfirmDismissed: read(KEYS.variantRaceConfirmDismissed) === 'true',
   search: read(KEYS.search) === 'true',
@@ -908,11 +901,6 @@ export const setMemoryBankWeight = (key: 'keyword' | 'tag' | 'vector' | 'edge', 
   useSettings.setState({ [field[key]]: next } as Partial<Settings>)
 }
 
-export const setServerSearchFree = (serverSearchFree: boolean) => {
-  write(KEYS.serverSearchFree, String(serverSearchFree))
-  useSettings.setState({ serverSearchFree })
-}
-
 export const setDailyLimitEnabled = (dailyLimitEnabled: boolean) => {
   write(KEYS.dailyLimitEnabled, String(dailyLimitEnabled))
   useSettings.setState({ dailyLimitEnabled })
@@ -922,12 +910,6 @@ export const setDailyTokenLimit = (dailyTokenLimit: number) => {
   const next = Math.min(100_000_000, Math.max(1000, Math.round(dailyTokenLimit)))
   write(KEYS.dailyTokenLimit, String(next))
   useSettings.setState({ dailyTokenLimit: next })
-}
-
-export const setDailyCostLimit = (dailyCostLimit: number) => {
-  const next = Math.min(100_000, Math.max(0.01, dailyCostLimit))
-  write(KEYS.dailyCostLimit, String(next))
-  useSettings.setState({ dailyCostLimit: next })
 }
 
 export const setAutoCompress = (autoCompress: boolean) => {
@@ -955,7 +937,7 @@ export const resetSettings = () => {
   }
   useSettings.setState({
     apiKey,
-    model: 'deepseek-flash',
+    model: 'gemini-3.6-flash',
     streamOutput: true,
     locale: isChineseBrowser() ? 'zh-CN' : 'en-US',
     themePreference: 'system',
@@ -985,9 +967,7 @@ export const resetSettings = () => {
     memoryBankVectorWeight: 0.8,
     memoryBankEdgeWeight: 0.4,
     dailyLimitEnabled: false,
-    serverSearchFree: true,
     dailyTokenLimit: 1_000_000,
-    dailyCostLimit: 10,
     variantRaceBudget: 1,
     variantRaceConfirmDismissed: false,
     search: false,

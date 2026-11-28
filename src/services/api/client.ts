@@ -1,7 +1,6 @@
 import { translate, type TranslationMessage } from '../../i18n/index.js'
 import { resizeUploadImage } from '../../utils/resizeUploadImage.js'
-import { readMessageEvent } from './parseEvent.js'
-import { readServerSentEvents } from './sse.js'
+import { buildGeminiRequest, toGeminiEvents } from './gemini.js'
 import type {
   ApiErrorBody,
   CreateMessageRequest,
@@ -10,12 +9,10 @@ import type {
   MessageStreamEvent,
 } from './types.js'
 
-/** 构建期 API 地址，默认 https://api.deepseek.com；本地开发支持开发服务器代理 */
+/** 构建期 Gemini API 地址；本地开发支持开发服务器代理 */
 export const API_ORIGIN = __API_ORIGIN__
-/** Anthropic 兼容接口的前缀 */
-const ANTHROPIC_BASE_URL = `${API_ORIGIN}/anthropic/v1`
-/** 引用 Files API 上传的图片、调用 Anthropic 兼容 Files API 时必须携带 */
-const FILES_BETA = 'files-api-2025-04-14'
+const GEMINI_MODEL = 'gemini-3.6-flash'
+const GOOGLE_UPLOAD_API = API_ORIGIN.replace(/\/v1beta$/, '/upload/v1beta')
 
 export type ApiErrorKind =
   /** 非 2xx 响应 */
@@ -83,25 +80,21 @@ export const request = async (url: string, init: RequestInit): Promise<Response>
   return response
 }
 
-const anthropicHeaders = (apiKey: string, beta: boolean): Record<string, string> => ({
-  // DeepSeek 兼容接口的鉴权方式，也可使用 Authorization: Bearer。
-  'x-api-key': apiKey,
-  // Files API 和通过 file_id 引用图片时必传；纯文本聊天无需携带。
-  ...(beta ? { 'anthropic-beta': FILES_BETA } : {}),
+const geminiHeaders = (apiKey: string): Record<string, string> => ({
+  'x-goog-api-key': apiKey,
 })
 
-/** 用 GET /models 校验 API Key（不产生费用） */
+/** 用 GET /models/{model} 校验 API Key（不产生费用） */
 export const verifyApiKey = async (apiKey: string, signal?: AbortSignal): Promise<void> => {
-  await request(`${API_ORIGIN}/models`, {
+  await request(`${API_ORIGIN}/models/${GEMINI_MODEL}`, {
     method: 'GET',
-    headers: { Authorization: `Bearer ${apiKey}` },
+    headers: geminiHeaders(apiKey),
     signal,
   })
 }
 
 /**
- * POST /anthropic/v1/files 上传附件（不设过期时间，会话里的历史附件一直可用）。
- * purpose 为 null 时不传该字段（图片）；purpose 必须排在 file 之前。
+ * 通过 Gemini resumable Files API 上传附件，并等待文件可供 generateContent 使用。
  */
 export const uploadFile = async (
   apiKey: string,
@@ -109,82 +102,140 @@ export const uploadFile = async (
   purpose: FilePurpose | null,
   signal?: AbortSignal
 ): Promise<FileObject> => {
-  const form = new FormData()
-  if (purpose) {
-    form.append('purpose', purpose)
-  }
-  form.append('file', purpose === null ? await resizeUploadImage(file, signal) : file)
-  const response = await request(`${ANTHROPIC_BASE_URL}/files`, {
+  const uploadedFile = purpose === null ? await resizeUploadImage(file, signal) : file
+  const start = await request(`${GOOGLE_UPLOAD_API}/files`, {
     method: 'POST',
-    headers: anthropicHeaders(apiKey, true),
-    body: form,
+    headers: {
+      ...geminiHeaders(apiKey),
+      'Content-Type': 'application/json',
+      'X-Goog-Upload-Protocol': 'resumable',
+      'X-Goog-Upload-Command': 'start',
+      'X-Goog-Upload-Header-Content-Length': String(uploadedFile.size),
+      'X-Goog-Upload-Header-Content-Type': uploadedFile.type || 'application/octet-stream',
+    },
+    body: JSON.stringify({ file: { displayName: file.name } }),
     signal,
   })
-  return (await response.json()) as FileObject
+  const uploadUrl = start.headers.get('x-goog-upload-url')
+  if (!uploadUrl || new URL(uploadUrl).origin !== new URL(API_ORIGIN).origin) {
+    throw new ApiError('protocol', 'Gemini did not return a valid resumable upload URL')
+  }
+  const response = await request(uploadUrl, {
+    method: 'POST',
+    headers: {
+      ...geminiHeaders(apiKey),
+      'X-Goog-Upload-Offset': '0',
+      'X-Goog-Upload-Command': 'upload, finalize',
+      'Content-Type': uploadedFile.type || 'application/octet-stream',
+    },
+    body: uploadedFile,
+    signal,
+  })
+  const payload: unknown = await response.json()
+  if (!isRecord(payload) || !isRecord(payload.file)) {
+    throw new ApiError('protocol', 'Invalid Gemini file response')
+  }
+  let uploaded = payload.file
+  const fileName = typeof uploaded.name === 'string' ? uploaded.name : ''
+  const fileUri = typeof uploaded.uri === 'string' ? uploaded.uri : ''
+  if (!fileName || !fileUri) {
+    throw new ApiError('protocol', 'Invalid Gemini file response')
+  }
+  const filePath = `${API_ORIGIN}/${fileName}`
+  const deadline = Date.now() + 60_000
+  while (uploaded.state === 'PROCESSING' && Date.now() < deadline) {
+    await waitForFileProcessing(signal)
+    const status = await request(filePath, {
+      headers: geminiHeaders(apiKey),
+      signal,
+    })
+    const statusPayload: unknown = await status.json()
+    if (!isRecord(statusPayload)) {
+      throw new ApiError('protocol', 'Invalid Gemini file status response')
+    }
+    uploaded = isRecord(statusPayload.file) ? statusPayload.file : statusPayload
+  }
+  if (uploaded.state !== 'ACTIVE') {
+    throw new ApiError('protocol', 'Gemini file processing did not complete successfully')
+  }
+  return {
+    id: fileUri,
+    type: 'file',
+    size_bytes: Number(uploaded.sizeBytes) || uploadedFile.size,
+    created_at: new Date().toISOString(),
+    filename: typeof uploaded.displayName === 'string' ? uploaded.displayName : file.name,
+    mime_type:
+      typeof uploaded.mimeType === 'string'
+        ? uploaded.mimeType
+        : uploadedFile.type || 'application/octet-stream',
+  }
 }
 
-/** DELETE /anthropic/v1/files/{file_id} */
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+
+const waitForFileProcessing = (signal?: AbortSignal): Promise<void> =>
+  new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, 500)
+    const onAbort = () => {
+      clearTimeout(timer)
+      reject(signal?.reason)
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+
+/** DELETE /v1beta/files/{file_id} */
 export const deleteFile = async (apiKey: string, fileId: string): Promise<void> => {
-  await request(`${ANTHROPIC_BASE_URL}/files/${encodeURIComponent(fileId)}`, {
+  let filePath = fileId
+  if (fileId.startsWith('http')) {
+    const fileUrl = new URL(fileId)
+    if (fileUrl.origin !== new URL(API_ORIGIN).origin) {
+      throw new ApiError('protocol', 'Invalid Gemini file URI')
+    }
+    filePath = fileUrl.pathname.replace(/^\/v1beta\//, '')
+  }
+  filePath = filePath.replace(/^files\//, '')
+  await request(`${API_ORIGIN}/files/${encodeURIComponent(filePath.replace(/^files\//, ''))}`, {
     method: 'DELETE',
-    headers: anthropicHeaders(apiKey, true),
+    headers: geminiHeaders(apiKey),
   })
 }
 
-const hasFile = (body: CreateMessageRequest) =>
-  body.messages.some(
-    (message) =>
-      typeof message.content !== 'string' &&
-      message.content.some((block) => block.type === 'image' || block.type === 'document')
-  )
-
 /**
- * POST /anthropic/v1/messages（stream: true），逐个产出流式事件，收到 message_stop 时结束。
- * ping、保活注释与无法解析的内容不产出；中止请求时抛出 signal 的 AbortError。
+ * POST Gemini generateContent and adapt its completed response to the app's message events.
  */
 export async function* streamMessage(
   apiKey: string,
   body: CreateMessageRequest,
   signal: AbortSignal
 ): AsyncGenerator<MessageStreamEvent> {
-  const response = await request(`${ANTHROPIC_BASE_URL}/messages`, {
+  const model = body.model.replace(/^models\//, '')
+  const response = await request(`${API_ORIGIN}/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST',
     headers: {
-      ...anthropicHeaders(apiKey, hasFile(body)),
+      ...geminiHeaders(apiKey),
       'Content-Type': 'application/json',
-      Accept: 'text/event-stream',
     },
-    body: JSON.stringify({ ...body, stream: true }),
+    body: JSON.stringify(buildGeminiRequest(body)),
     signal,
   })
-  const contentType = response.headers.get('Content-Type') ?? ''
-  if (!response.body || !contentType.includes('text/event-stream')) {
-    throw await readErrorResponse(response, 'protocol', '')
+  let payload: unknown
+  try {
+    payload = await response.json()
+  } catch {
+    throw new ApiError('protocol', 'Gemini returned an invalid JSON response')
   }
-  for await (const { event: eventName, data } of readServerSentEvents(response.body, signal)) {
-    let payload: unknown
-    try {
-      payload = JSON.parse(data)
-    } catch {
-      if (eventName !== 'error') {
-        continue
-      }
+  try {
+    for (const event of toGeminiEvents(payload, model)) {
+      yield event
     }
-    if (isErrorBody(payload)) {
-      throw new ApiError('stream', payload.error.message)
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error
     }
-    if (eventName === 'error') {
-      throw new ApiError('stream', data)
-    }
-    const event = readMessageEvent(payload)
-    if (!event) {
-      continue
-    }
-    yield event
-    if (event.type === 'message_stop') {
-      return
-    }
+    throw new ApiError('protocol', error instanceof Error ? error.message : String(error))
   }
-  // 服务端没有提供错误内容时保持为空，不推测断流原因。
-  throw new ApiError('interrupted', '')
 }

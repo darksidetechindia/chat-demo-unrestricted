@@ -10,38 +10,26 @@ import {
 import { shortModelName } from '../local/mlcApi.js'
 
 /**
- * 模型列表：默认使用内置 DeepSeek Flash / V4 Pro，
- * 也可以从云端 GET /models 拉取可用模型并缓存一小时。
- * 远端 id 原样透传给请求，计费未知时按 Flash 价估算。
+ * 默认使用 Gemini Flash，也可以从 Gemini API 拉取可用模型并缓存一小时。
  */
 
 export type ModelOption = {
   id: string
   label: string
   /**
-   * remote：云端 /models 拉到的模型；builtin：内置 Flash / V4 Pro；
+   * remote：云端拉到的模型；builtin：内置 Gemini 模型；
    * local：浏览器内 WebLLM 已下载模型；mlc：远端 MLC-LLM API 提供的模型
    */
   source: 'remote' | 'builtin' | 'local' | 'mlc'
 }
 
 export const BUILTIN_MODELS: ModelOption[] = [
-  { id: 'deepseek-flash', label: 'DeepSeek Flash', source: 'builtin' },
-  { id: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro', source: 'builtin' },
+  { id: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash', source: 'builtin' },
 ]
 
-/**
- * V4 Pro 不提供服务端联网工具（deepseek_web_search / deepseek_read_url）与标题生成，
- * 请求里带任一项会直接返回 invalid_request_error；客户端工具与普通聊天不受影响。
- * 需要联网搜索或服务端标题时请使用 deepseek-flash。
- */
-const MODELS_WITHOUT_SERVER_FEATURES = new Set(['deepseek-v4-pro'])
+export const supportsServerTools = (): boolean => true
 
-export const supportsServerTools = (model: string): boolean =>
-  !MODELS_WITHOUT_SERVER_FEATURES.has(model)
-
-export const supportsServerTitle = (model: string): boolean =>
-  !MODELS_WITHOUT_SERVER_FEATURES.has(model)
+export const supportsServerTitle = (): boolean => false
 
 const CACHE_KEY = 'chat-demo:models-cache'
 /** 缓存一小时；「从云端获取」会强制刷新 */
@@ -51,7 +39,7 @@ const FETCH_TIMEOUT = 8000
 
 type Cached = { at: number; models: ModelOption[] }
 
-/** 把 deepseek-v4-pro 之类的 id 整理成可读名称 */
+/** 把 gemini-3.6-flash 之类的 id 整理成可读名称 */
 export const prettyModelName = (id: string): string =>
   id
     .split(/[-_/]/)
@@ -104,17 +92,13 @@ const writeCache = (models: ModelOption[]) => {
   }
 }
 
-/** 兼容 OpenAI 的 {data:[{id}]} 与部分实现的 {models:[...]} */
+/** Parse the Gemini models list and keep only models supporting generateContent. */
 const parseModels = (payload: unknown): ModelOption[] => {
   if (typeof payload !== 'object' || payload === null) {
     return []
   }
   const record = payload as Record<string, unknown>
-  const list = Array.isArray(record.data)
-    ? record.data
-    : Array.isArray(record.models)
-      ? record.models
-      : []
+  const list = Array.isArray(record.models) ? record.models : []
   const seen = new Set<string>()
   return list.flatMap((item): ModelOption[] => {
     if (typeof item === 'string') {
@@ -124,14 +108,18 @@ const parseModels = (payload: unknown): ModelOption[] => {
       return []
     }
     const entry = item as Record<string, unknown>
-    const id =
+    const rawId =
       typeof entry.id === 'string' ? entry.id : typeof entry.name === 'string' ? entry.name : ''
+    const id = rawId.replace(/^models\//, '')
+    const methods = entry.supportedGenerationMethods
+    if (Array.isArray(methods) && !methods.includes('generateContent')) {
+      return []
+    }
     if (!id || seen.has(id)) {
       return []
     }
     seen.add(id)
     const label =
-      (typeof entry.display_name === 'string' && entry.display_name) ||
       (typeof entry.displayName === 'string' && entry.displayName) ||
       prettyModelName(id)
     return [{ id, label, source: 'remote' as const }]
@@ -153,37 +141,21 @@ const requestJson = async (url: string, headers: Record<string, string>): Promis
 }
 
 /**
- * 远端拉取可用模型：先试 OpenAI 兼容的 /models，再试 Anthropic 兼容前缀。
- * 都失败时抛出错误，由调用方退回缓存或内置列表。
+ * Fetch Gemini models supporting content generation.
  */
 export const fetchRemoteModels = async (apiKey: string): Promise<ModelOption[]> => {
   if (!apiKey.trim()) {
     throw new Error('missing api key')
   }
-  const attempts: Array<() => Promise<unknown>> = [
-    () =>
-      requestJson(`${API_ORIGIN}/models`, {
-        Authorization: `Bearer ${apiKey}`,
-        Accept: 'application/json',
-      }),
-    () =>
-      requestJson(`${API_ORIGIN}/anthropic/v1/models`, {
-        'x-api-key': apiKey,
-        'anthropic-version': '2023-06-01',
-        Accept: 'application/json',
-      }),
-  ]
-  let lastError: unknown = new Error('no endpoint')
-  for (const attempt of attempts) {
-    try {
-      const models = parseModels(await attempt())
-      if (models.length > 0) {
-        writeCache(models)
-        return models
-      }
-    } catch (error) {
-      lastError = error
-    }
+  const models = parseModels(
+    await requestJson(`${API_ORIGIN}/models?pageSize=1000`, {
+      'x-goog-api-key': apiKey,
+      Accept: 'application/json',
+    })
+  )
+  if (models.length > 0) {
+    writeCache(models)
+    return models
   }
-  throw lastError instanceof Error ? lastError : new Error(String(lastError))
+  throw new Error('Gemini returned no models supporting generateContent')
 }

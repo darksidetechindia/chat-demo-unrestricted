@@ -1,16 +1,9 @@
-/**
- * Messages API（Anthropic 兼容格式）协议类型，只取本应用用到的部分。
- * 文档：https://api-docs.deepseek.com/zh-cn/api/create-message
- * 声明 deepseek_web_search / deepseek_read_url 或设置 safety_check.level 为 high 时进入扩展模式。
- */
+/** App-internal message types adapted to the Gemini generateContent API. */
 
-/**
- * 模型 id：内置的是 deepseek-flash / deepseek-v4-pro，
- * 云端 GET /models 返回的其他 id 也原样透传给请求。
- */
+/** Gemini model id; remote model ids are passed through to generateContent. */
 export type ChatModel = string
 
-/** 思考强度；Anthropic 协议用 budget_tokens，OpenAI 兼容协议用 reasoning_effort，这里同时下发 */
+/** 思考强度；Gemini adapter maps this to its thinking configuration. */
 export type ReasoningEffort = 'low' | 'medium' | 'high' | 'max'
 
 // ---------- 响应：内容块 ----------
@@ -138,12 +131,11 @@ export type ToolUseBlock = { type: 'tool_use'; id: string; name: string; input: 
 export type TextBlockParam = { type: 'text'; text: string }
 
 /**
- * 文件块：引用经 Files API 上传的文件，图片用 image、其余用 document；
- * 图片请求需带 anthropic-beta: files-api-2025-04-14；扩展模式不支持 document，返回 400。
+ * File blocks reference files uploaded through Gemini Files API.
  */
 export type FileBlockParam = {
   type: 'image' | 'document'
-  source: { type: 'file'; file_id: string }
+  source: { type: 'file'; file_id: string; mime_type?: string }
 }
 
 /** 接口接受的调用块；历史只回传 kind 为 read_link 的调用 */
@@ -184,7 +176,7 @@ export type AssistantBlockParam =
 
 /** 末尾 assistant 自动触发继续生成，无需 prefix 字段 */
 export type MessageParam =
-  /** Chat Engine 扩展角色，位于对应 user 前；需服务端支持 latest_reminder。 */
+  /** Internal context marker; the Gemini adapter folds it into the next user message. */
   | { role: 'latest_reminder'; content: string }
   | {
       role: 'user'
@@ -299,12 +291,12 @@ export type MessageStreamEvent =
   | { type: 'ping' }
 
 /**
- * POST /anthropic/v1/files 的 purpose：PDF 与 Word、PPT 需要服务端做版面解析；
+ * Upload purpose used by the attachment queue; Gemini Files API does not accept this field.
  * 纯文本、代码、表格与电子书不需要解析，用 user_data。
  */
 export type FilePurpose = 'rich_layout_recognition' | 'user_data'
 
-/** POST /anthropic/v1/files 的响应 */
+/** Minimal uploaded-file metadata shared by attachment storage. */
 export type FileObject = {
   id: string
   type: 'file'

@@ -2,16 +2,16 @@
   <img src="./brand.png" alt="A blue-haired maid holds a whale icon and a padlock icon; the caption reads that countless geniuses want to prove themselves under the whale, while under the padlock genius is only the entry threshold." width="49%"><img src="./brand_2.jpg" alt="Give up every client app in the world and try the strongest adversarial play; this is your only chance to duel with a top open-source model." width="49%">
 </p>
 
-<h1 align="center">Deepseek Unrestricted Chat Harness</h1>
+<h1 align="center">Gemini Unrestricted Chat Harness</h1>
 
 <p align="center">
-  Deepseek Unrestricted Chat Harness — a static DeepSeek chat front end with an unrestricted mode, editable replies, and direct control over model parameters<br>
+  Gemini Unrestricted Chat Harness — a static Google Gemini chat front end with an unrestricted mode, editable replies, and direct control over model parameters<br>
   English | <a href="./README.zh-CN.md">简体中文</a>
 </p>
 
 > This is an **unofficial fork** of the official demo [deepseek-ai/chat-demo](https://github.com/deepseek-ai/chat-demo), MIT licensed.
-> Every change lives in the browser: how the request body is assembled, how replies are stored, and how they are rendered.
-> There is no proxy and no relay service. Your API key and conversations stay in your own browser.
+> Every change lives in the browser: requests use Gemini's `generateContent` API, while replies are stored and rendered locally.
+> There is no proxy or relay service. Your Gemini API key is stored in this browser and sent directly to Google; chat history is stored locally.
 >
 > 🔗Live demo: <https://chat-unrestricted.fur0.com/>
 >
@@ -37,9 +37,9 @@
 - **Unkernel Linux**: a third VM running a real Linux 7.x kernel compiled to WebAssembly — Alpine 3.24 / Debian 13, `apk` / `apt`, bash, SMP multi-CPU, networking over Wisp (public anura.pro / mercurywork.shop proxies by default), Web Audio sound, a framebuffer/evdev display, a persistent IndexedDB disk (resizable and re-creatable from Settings), file import/export and a page localized to Chinese; the new page is a desktop (windows, dock, app launcher, control center, preview browser and Wayland windows) with 80+ ready-made apps (Steam, Chromium / Firefox / Ladybird, VLC / mpv, Xfce / X11, Vulkan, Claude Code / Ollama, Node / Python / Go / Rust, nginx / PostgreSQL, an Ubuntu chroot and box64, and more) that download their files and install packages on first run; the chat workspace is mounted at `/mnt/workspace`, and the model gets ten `unkernel_*` tools (shell, list, read/write files, workspace transfer, Python, system info, open, restart, status); the launcher’s AI folder runs **DSH go**, a 24 MiB single-binary Go build of DeepSeek Harness with a Chinese REPL and a working `bash` tool (no Node.js and no multi-hundred-MB runtime), and NanoVM / WebVM gain `fastfetch`;
 - **Chat modes**: Chat only / Web agent / PTC / Creator decide which client tools and round limit apply;
 - **Local models**: a port of mlc-ai/web-llm-chat — WebGPU models (Llama / Qwen / Gemma / Phi / DeepSeek) run in the browser, downloaded weights stay cached on device, the chat bar switches between them, `.mlcmodel` bundles import/export, and a self-hosted MLC-LLM REST endpoint is supported; local models also write long-term memories, use a search pre-pass, read text attachments and stay Chat-only;
-- **Characters and account**: role cards (persona, avatar, auto memory), My profile, a compression threshold and DeepSeek balance plus usage overview, ported from Remember and wired into the existing memory and stats systems;
+- **Characters and account**: role cards (persona, avatar, auto memory), My profile, a compression threshold and local usage overview, ported from Remember and wired into the existing memory and stats systems;
 - **Keyword refusal**: configure keywords, case sensitivity and a custom message under Settings → Model; a match refuses locally without calling the API, even without a key;
-- **Statistics and billing**: usage ledger, context breakdown, per-model pricing and the free server-search switch;
+- **Statistics and billing**: usage ledger, context breakdown and local usage overview; unknown Gemini rates are not estimated;
 - **In-app docs**: a built-in Docs page above NanoVM Slim with 26 sections covering settings, modes, jailbreak, attachments, memory, VMs and the glossary, including a per-parameter deep dive into temperature, top_p, max_tokens, thinking budgets and penalties plus a section on tokens, context, cache and compression; a table of contents plus blue in-page links, a collapsible TOC and horizontally scrolling tables on phones, in Chinese or English following the UI language;
 - **Android**: APK builds, in-app update check and a built-in network proxy for NanoVM; WebVM stays browser-only because Android WebView has no cross-origin isolation, while Unkernel runs in the bundled page when the WebView supports JSPI.
 
@@ -62,6 +62,8 @@ The README is now split into chapters under `docs/en/`; this page keeps the intr
 | 11. License and credits         | MIT and upstream                                                     | [11-license.md](docs/en/11-license.md)                 |
 
 ## Quick start
+
+Set a Gemini API key in **Settings → Data**. It is stored in browser localStorage and sent directly to Google's Gemini API in the `x-goog-api-key` header.
 
 ```sh
 pnpm install

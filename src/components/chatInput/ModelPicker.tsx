@@ -52,9 +52,9 @@ const priceText = (model: string, t: ReturnType<typeof useTranslate>): string =>
 }
 
 /**
- * 模型选择卡片：默认内置 Flash / V4 Pro，可从云端 GET /models 拉取并缓存；
+ * 模型选择卡片：默认内置 Gemini Flash，可从云端 GET /models 拉取并缓存；
  * 本地模型（浏览器 WebLLM 已下载的权重、MLC-LLM API 的模型）排在最前，
- * 切换后下一条消息就走对应后端，旧回复保留自己的模型与计费。
+ * 切换后下一条消息就走对应后端，旧回复保留自己的模型与用量。
  */
 export const ModelPicker = () => {
   const t = useTranslate()

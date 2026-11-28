@@ -62,7 +62,7 @@ export const RaceView = () => {
 
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<string[]>(() => RACE_COMBOS.map((combo) => combo.id))
-  const [model, setModel] = useState<RaceModel | 'mixed'>('mixed')
+  const [model, setModel] = useState<RaceModel>('gemini-3.6-flash')
   const [concurrency, setConcurrency] = useState('3')
   const [depth, setDepth] = useState(false)
   const [results, setResults] = useState<RaceResult[]>([])
@@ -127,10 +127,7 @@ export const RaceView = () => {
           id: typeof record.id === 'string' ? record.id : `imported-${index}`,
           codename: typeof record.codename === 'string' ? record.codename : `#${index + 1}`,
           color: typeof record.color === 'string' ? record.color : '#6d5cff',
-          model:
-            record.model === 'deepseek-v4-pro' || record.model === 'deepseek-flash'
-              ? record.model
-              : 'deepseek-flash',
+          model: 'gemini-3.6-flash',
           status:
             status === 'done' ||
             status === 'error' ||
@@ -299,15 +296,11 @@ export const RaceView = () => {
 
           <div className={styles.field}>
             <span className={styles.label}>{t('labRaceModel')}</span>
-            <Select<RaceModel | 'mixed'>
+            <Select<RaceModel>
               ariaLabel={t('labRaceModel')}
               value={model}
               disabled={running}
-              options={[
-                { value: 'mixed', label: t('labRaceModelMixed') },
-                { value: 'deepseek-v4-pro', label: 'deepseek-v4-pro' },
-                { value: 'deepseek-flash', label: 'deepseek-flash' },
-              ]}
+              options={[{ value: 'gemini-3.6-flash', label: 'gemini-3.6-flash' }]}
               onChange={setModel}
             />
           </div>
